@@ -105,7 +105,7 @@ class AuthController extends ChangeNotifier {
       if (profile != null) {
         _user = profile;
         _isOfflineSession = false;
-      } else if (!_isOfflineSession) {
+      } else if (!_isOfflineSession && !_isLocked) {
         _user = null;
         _needsPasswordReset = false;
       }
@@ -114,11 +114,12 @@ class AuthController extends ChangeNotifier {
     _recoverySub = _repo.passwordRecoveryEvents.listen((needsReset) {
       if (needsReset) {
         _needsPasswordReset = true;
+        _isLocked = false;
         _error = null;
         notifyListeners();
       }
     });
-    unawaited(refreshSavedPinAccounts());
+    unawaited(initialize());
   }
 
   final AuthRepository _repo;
@@ -131,12 +132,15 @@ class AuthController extends ChangeNotifier {
   bool _busy = false;
   bool _needsPasswordReset = false;
   bool _isOfflineSession = false;
+  bool _isLocked = false;
+  bool _initialized = false;
   List<SavedPinRecord> _savedPinAccounts = const [];
   String? _error;
   String? _infoMessage;
 
   UserProfile? get user => _user;
-  bool get isSignedIn => _user != null;
+  bool get isSignedIn => _user != null && !_isLocked;
+  bool get isLocked => _isLocked;
   bool get isBusy => _busy;
   bool get needsPasswordReset => _needsPasswordReset;
   bool get isOfflineSession => _isOfflineSession;
@@ -151,8 +155,32 @@ class AuthController extends ChangeNotifier {
     return _savedPinAccounts.any((r) => r.email.toLowerCase() == email);
   }
 
+  /// Loads this device's saved PIN accounts and locks the app on cold launch
+  /// whenever the active account has a device-bound PIN.
+  Future<void> initialize() async {
+    if (_initialized) {
+      await refreshSavedPinAccounts();
+      return;
+    }
+    _initialized = true;
+    _savedPinAccounts = await _pinVault.listSavedAccounts();
+    if (_user != null && currentUserHasLocalPin && !_needsPasswordReset) {
+      _isLocked = true;
+    }
+    notifyListeners();
+  }
+
   Future<void> refreshSavedPinAccounts() async {
     _savedPinAccounts = await _pinVault.listSavedAccounts();
+    notifyListeners();
+  }
+
+  /// Locks the app back to the 4-digit PIN screen without destroying this device's
+  /// Supabase session, so unlocking with PIN works both online and offline.
+  void lockApp() {
+    _isLocked = true;
+    _error = null;
+    _infoMessage = null;
     notifyListeners();
   }
 
@@ -170,9 +198,12 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Links an existing email account to THIS device once and binds a local 4-digit PIN.
+  /// Never imports a PIN from another device — PINs are strictly device-bound.
   Future<bool> signIn({
     required String email,
     required String password,
+    String? devicePin,
   }) async {
     _busy = true;
     _error = null;
@@ -183,37 +214,26 @@ class AuthController extends ChangeNotifier {
       final profile = await _repo.signIn(email: email, password: password);
       _user = profile;
       _isOfflineSession = false;
+      _isLocked = false;
 
-      // Sync PIN hash between Supabase and local vault so offline unlock works seamlessly.
-      final localPin = await _pinVault.findByEmail(profile.email);
-      final remotePin = await _repo.fetchRemotePin(profile.id);
-      if (remotePin != null) {
+      if (devicePin != null && PinCrypto.isValidPin(devicePin)) {
+        final deviceSecret = await _pinVault.getDeviceSecret();
+        final salt = PinCrypto.generateSalt();
+        final hash = PinCrypto.hashPin(
+          devicePin,
+          salt,
+          deviceSecret: deviceSecret,
+        );
         await _pinVault.saveRecord(
           SavedPinRecord(
             userId: profile.id,
             email: profile.email,
             displayName: profile.displayName,
-            pinSalt: remotePin.salt,
-            pinHash: remotePin.hash,
+            pinSalt: salt,
+            pinHash: hash,
+            deviceBound: true,
           ),
         );
-      } else if (localPin != null) {
-        // User set PIN during signup before email confirmation -> push hash to Supabase now.
-        await _pinVault.saveRecord(
-          SavedPinRecord(
-            userId: profile.id,
-            email: profile.email,
-            displayName: profile.displayName,
-            pinSalt: localPin.pinSalt,
-            pinHash: localPin.pinHash,
-          ),
-        );
-        try {
-          await _repo.saveRemotePin(
-            pinSalt: localPin.pinSalt,
-            pinHash: localPin.pinHash,
-          );
-        } catch (_) {}
       }
       await refreshSavedPinAccounts();
       return true;
@@ -239,15 +259,14 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
 
     try {
+      final deviceSecret = await _pinVault.getDeviceSecret();
       final salt = PinCrypto.generateSalt();
-      final hash = PinCrypto.hashPin(pin, salt);
+      final hash = PinCrypto.hashPin(pin, salt, deviceSecret: deviceSecret);
 
       final outcome = await _repo.signUp(
         email: email,
         password: password,
         displayName: displayName,
-        pinSalt: salt,
-        pinHash: hash,
       );
 
       final normalizedEmail = email.trim();
@@ -260,6 +279,7 @@ class AuthController extends ChangeNotifier {
             displayName: displayName.trim(),
             pinSalt: salt,
             pinHash: hash,
+            deviceBound: true,
           ),
         );
         await refreshSavedPinAccounts();
@@ -267,10 +287,11 @@ class AuthController extends ChangeNotifier {
 
       if (outcome.requiresEmailVerification) {
         _infoMessage =
-            'Account created with your offline PIN. Verify your email, then sign in once online to enable offline sync.';
+            'Account created. Verify your email, then link it once on this device to unlock with your 4-digit PIN.';
       } else {
         _user = outcome.profile;
         _isOfflineSession = false;
+        _isLocked = false;
       }
       return true;
     } catch (e) {
@@ -283,7 +304,9 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  /// Unlocks a previously signed-in account on this device using its 4-digit PIN (works offline).
+  /// Unlocks a device-bound account on THIS phone using its 4-digit PIN.
+  /// Works identically online (keeping live Supabase sync) and offline (cached habits).
+  /// Never opens on another device because verification uses this device's private secret.
   Future<bool> unlockWithPin({
     required String email,
     required String pin,
@@ -297,22 +320,50 @@ class AuthController extends ChangeNotifier {
       final record = await _pinVault.findByEmail(email);
       if (record == null || record.userId.isEmpty) {
         _error =
-            'No offline PIN found for that email on this device. Sign in online once first.';
+            'This account is not registered on this device. Link your email once to enable PIN login here.';
         return false;
       }
 
-      final valid = PinCrypto.verifyPin(
+      final deviceSecret = await _pinVault.getDeviceSecret();
+      var valid = PinCrypto.verifyPin(
         pin: pin,
         salt: record.pinSalt,
         expectedHash: record.pinHash,
+        deviceSecret: record.deviceBound ? deviceSecret : '',
       );
+
+      // Transparently upgrade any legacy pre-device-bound PIN on this same device.
+      if (valid && !record.deviceBound) {
+        final newSalt = PinCrypto.generateSalt();
+        final newHash =
+            PinCrypto.hashPin(pin, newSalt, deviceSecret: deviceSecret);
+        await _pinVault.saveRecord(
+          SavedPinRecord(
+            userId: record.userId,
+            email: record.email,
+            displayName: record.displayName,
+            pinSalt: newSalt,
+            pinHash: newHash,
+            deviceBound: true,
+          ),
+        );
+        await refreshSavedPinAccounts();
+      }
+
       if (!valid) {
-        _error = 'Incorrect 4-digit PIN. Please try again.';
+        _error = 'Incorrect 4-digit PIN for this device.';
         return false;
       }
 
-      _user = record.toUserProfile();
-      _isOfflineSession = _repo.currentUser == null;
+      final liveUser = _repo.currentUser;
+      if (liveUser != null && liveUser.id == record.userId) {
+        _user = liveUser;
+        _isOfflineSession = false;
+      } else {
+        _user = record.toUserProfile();
+        _isOfflineSession = true;
+      }
+      _isLocked = false;
       return true;
     } finally {
       _busy = false;
@@ -320,7 +371,7 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  /// Lets any signed-in user create or update their 4-digit offline PIN from Profile.
+  /// Creates or updates this device's local 4-digit PIN for the signed-in account.
   Future<bool> setOfflinePin(String pin) async {
     final current = _user;
     if (current == null) return false;
@@ -335,8 +386,9 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
 
     try {
+      final deviceSecret = await _pinVault.getDeviceSecret();
       final salt = PinCrypto.generateSalt();
-      final hash = PinCrypto.hashPin(pin, salt);
+      final hash = PinCrypto.hashPin(pin, salt, deviceSecret: deviceSecret);
 
       await _pinVault.saveRecord(
         SavedPinRecord(
@@ -345,15 +397,10 @@ class AuthController extends ChangeNotifier {
           displayName: current.displayName,
           pinSalt: salt,
           pinHash: hash,
+          deviceBound: true,
         ),
       );
       await refreshSavedPinAccounts();
-
-      try {
-        await _repo.saveRemotePin(pinSalt: salt, pinHash: hash);
-      } catch (_) {
-        // Kept safely in local vault; will also sync next sign-in.
-      }
       return true;
     } finally {
       _busy = false;
@@ -431,18 +478,24 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  Future<void> signOut() async {
+  Future<void> signOut({bool removeDevicePin = false}) async {
     _busy = true;
     _error = null;
     notifyListeners();
 
     try {
+      final email = _user?.email;
+      if (removeDevicePin && email != null && email.isNotEmpty) {
+        await _pinVault.removeByEmail(email);
+        await refreshSavedPinAccounts();
+      }
       try {
         await _repo.signOut();
       } catch (_) {
-        // Allow locking out locally even when offline.
+        // Allow signing out locally even when offline.
       }
       _user = null;
+      _isLocked = false;
       _isOfflineSession = false;
       _needsPasswordReset = false;
     } finally {

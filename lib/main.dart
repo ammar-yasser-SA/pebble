@@ -48,6 +48,7 @@ Future<void> main() async {
     pinVault: PrefsPinVault(),
     connectivity: connectivityController,
   );
+  await authController.initialize();
 
   habitController = HabitController(
     SupabaseHabitRepository(client),

@@ -13,6 +13,7 @@ class SavedPinRecord {
     required this.displayName,
     required this.pinSalt,
     required this.pinHash,
+    this.deviceBound = true,
   });
 
   final String userId;
@@ -20,6 +21,7 @@ class SavedPinRecord {
   final String displayName;
   final String pinSalt;
   final String pinHash;
+  final bool deviceBound;
 
   UserProfile toUserProfile() => UserProfile(
         id: userId,
@@ -33,6 +35,7 @@ class SavedPinRecord {
         'displayName': displayName,
         'pinSalt': pinSalt,
         'pinHash': pinHash,
+        'deviceBound': deviceBound,
       };
 
   factory SavedPinRecord.fromJson(Map<String, dynamic> json) => SavedPinRecord(
@@ -41,10 +44,11 @@ class SavedPinRecord {
         displayName: json['displayName'] as String? ?? '',
         pinSalt: json['pinSalt'] as String? ?? '',
         pinHash: json['pinHash'] as String? ?? '',
+        deviceBound: json['deviceBound'] as bool? ?? false,
       );
 }
 
-/// Cryptographic helpers for 4-digit offline PIN hashing (salted SHA-256, never plaintext).
+/// Cryptographic helpers for device-bound 4-digit PIN hashing (salted SHA-256, never plaintext).
 class PinCrypto {
   const PinCrypto._();
 
@@ -52,17 +56,26 @@ class PinCrypto {
 
   static bool isValidPin(String pin) => validPinPattern.hasMatch(pin.trim());
 
-  static String generateSalt() {
+  static String generateSalt({int lengthBytes = 16}) {
     final rng = Random.secure();
-    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+    final bytes = List<int>.generate(lengthBytes, (_) => rng.nextInt(256));
     return base64UrlEncode(bytes);
   }
 
-  /// Stretched SHA-256 hash using per-user salt (2,048 rounds — fast on mobile, resists offline brute force).
-  static String hashPin(String pin, String salt) {
-    var digest = sha256.convert(utf8.encode('$salt:${pin.trim()}')).bytes;
+  /// Stretched SHA-256 hash mixing per-device secret + per-user salt (2,048 rounds).
+  /// Because `deviceSecret` never leaves the device, a hash cannot unlock any other phone.
+  static String hashPin(
+    String pin,
+    String salt, {
+    String deviceSecret = '',
+  }) {
+    final material = deviceSecret.isEmpty
+        ? '$salt:${pin.trim()}'
+        : '$deviceSecret:$salt:${pin.trim()}';
+    var digest = sha256.convert(utf8.encode(material)).bytes;
+    final roundSalt = utf8.encode(deviceSecret.isEmpty ? salt : '$deviceSecret:$salt');
     for (var i = 0; i < 2048; i++) {
-      digest = sha256.convert([...digest, ...utf8.encode(salt)]).bytes;
+      digest = sha256.convert([...digest, ...roundSalt]).bytes;
     }
     return base64UrlEncode(digest);
   }
@@ -71,9 +84,10 @@ class PinCrypto {
     required String pin,
     required String salt,
     required String expectedHash,
+    String deviceSecret = '',
   }) {
     if (!isValidPin(pin) || salt.isEmpty || expectedHash.isEmpty) return false;
-    final actual = hashPin(pin, salt);
+    final actual = hashPin(pin, salt, deviceSecret: deviceSecret);
     if (actual.length != expectedHash.length) return false;
     var diff = 0;
     for (var i = 0; i < actual.length; i++) {
@@ -83,8 +97,9 @@ class PinCrypto {
   }
 }
 
-/// Local vault storing salted PIN hashes for accounts that signed in on this device.
+/// Local device-only vault storing device-bound salted PIN hashes for accounts on THIS device.
 abstract class PinVault {
+  Future<String> getDeviceSecret();
   Future<List<SavedPinRecord>> listSavedAccounts();
   Future<SavedPinRecord?> findByEmail(String email);
   Future<void> saveRecord(SavedPinRecord record);
@@ -92,7 +107,14 @@ abstract class PinVault {
 }
 
 class MemoryPinVault implements PinVault {
+  MemoryPinVault({String? deviceSecret})
+      : _deviceSecret = deviceSecret ?? PinCrypto.generateSalt(lengthBytes: 32);
+
+  final String _deviceSecret;
   final Map<String, SavedPinRecord> _records = {};
+
+  @override
+  Future<String> getDeviceSecret() async => _deviceSecret;
 
   @override
   Future<List<SavedPinRecord>> listSavedAccounts() async =>
@@ -117,10 +139,22 @@ class PrefsPinVault implements PinVault {
   PrefsPinVault({SharedPreferences? prefs}) : _prefs = prefs;
 
   static const _storageKey = 'happits_pin_vault_v1';
+  static const _deviceSecretKey = 'pebble_device_secret_v1';
   SharedPreferences? _prefs;
 
   Future<SharedPreferences> _getPrefs() async =>
       _prefs ??= await SharedPreferences.getInstance();
+
+  @override
+  Future<String> getDeviceSecret() async {
+    final prefs = await _getPrefs();
+    var secret = prefs.getString(_deviceSecretKey);
+    if (secret == null || secret.isEmpty) {
+      secret = PinCrypto.generateSalt(lengthBytes: 32);
+      await prefs.setString(_deviceSecretKey, secret);
+    }
+    return secret;
+  }
 
   Future<Map<String, SavedPinRecord>> _loadAll() async {
     try {

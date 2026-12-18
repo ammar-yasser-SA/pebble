@@ -171,36 +171,66 @@ void main() {
     });
   });
 
-  group('Offline PIN unlock & sync queue replay', () {
-    test('unlocks saved account offline via 4-digit PIN and rejects wrong PIN',
+  group('Device-bound PIN unlock & sync queue replay', () {
+    test(
+        'unlocks saved account on THIS device via 4-digit PIN and refuses different device',
         () async {
-      final vault = MemoryPinVault();
+      final deviceA = MemoryPinVault(deviceSecret: 'device-a-secret-key');
+      final deviceB = MemoryPinVault(deviceSecret: 'device-b-different-key');
       final salt = PinCrypto.generateSalt();
-      await vault.saveRecord(
-        SavedPinRecord(
-          userId: 'u-offline',
-          email: 'ammar@happits.app',
-          displayName: 'Ammar',
-          pinSalt: salt,
-          pinHash: PinCrypto.hashPin('4321', salt),
+      final recordForA = SavedPinRecord(
+        userId: 'u-offline',
+        email: 'ammar@happits.app',
+        displayName: 'Ammar',
+        pinSalt: salt,
+        pinHash: PinCrypto.hashPin(
+          '4321',
+          salt,
+          deviceSecret: await deviceA.getDeviceSecret(),
         ),
+        deviceBound: true,
       );
+      await deviceA.saveRecord(recordForA);
+      // Even if the exact record is copied onto another phone, its device secret differs!
+      await deviceB.saveRecord(recordForA);
 
-      final auth = AuthController(_OfflineAuthRepo(), pinVault: vault);
-      addTearDown(auth.dispose);
+      final authA = AuthController(_OfflineAuthRepo(), pinVault: deviceA);
+      final authB = AuthController(_OfflineAuthRepo(), pinVault: deviceB);
+      addTearDown(() {
+        authA.dispose();
+        authB.dispose();
+      });
 
       expect(
-        await auth.unlockWithPin(email: 'ammar@happits.app', pin: '0000'),
+        await authA.unlockWithPin(email: 'ammar@happits.app', pin: '0000'),
         isFalse,
       );
-      expect(auth.isSignedIn, isFalse);
+      expect(authA.isSignedIn, isFalse);
 
+      // Different device with the exact same PIN + record MUST fail!
       expect(
-        await auth.unlockWithPin(email: 'ammar@happits.app', pin: '4321'),
+        await authB.unlockWithPin(email: 'ammar@happits.app', pin: '4321'),
+        isFalse,
+      );
+      expect(authB.isSignedIn, isFalse);
+
+      // Original device with matching PIN unlocks cleanly
+      expect(
+        await authA.unlockWithPin(email: 'ammar@happits.app', pin: '4321'),
         isTrue,
       );
-      expect(auth.isSignedIn, isTrue);
-      expect(auth.user?.displayName, 'Ammar');
+      expect(authA.isSignedIn, isTrue);
+      expect(authA.user?.displayName, 'Ammar');
+
+      // Locking returns to PIN gate without destroying device vault
+      authA.lockApp();
+      expect(authA.isSignedIn, isFalse);
+      expect(authA.isLocked, isTrue);
+      expect(
+        await authA.unlockWithPin(email: 'ammar@happits.app', pin: '4321'),
+        isTrue,
+      );
+      expect(authA.isSignedIn, isTrue);
     });
 
     test('queues offline habit creation + check-off and syncs with ID remap when Wi-Fi returns',

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/services/pin_vault.dart';
 import '../../core/theme/app_palette.dart';
 import '../../shared/widgets/botanical_card.dart';
+import '../../shared/widgets/pebble_motion.dart';
 import '../../state/app_controllers.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -173,13 +174,13 @@ class ProfileScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Sign out?'),
+        title: const Text('Unlink this device?'),
         content: Text(
           pending > 0
-              ? 'You have $pending unsynced offline changes. They will stay safely cached on this device until you unlock and reconnect.'
+              ? 'You have $pending unsynced offline changes. They will stay cached locally until you link your email again.'
               : hasPin
-                  ? 'Your habits stay synced in Supabase, and you can still unlock offline on this device with your 4-digit PIN.'
-                  : 'Your habits stay safely synced in Supabase and will be waiting when you sign back in.',
+                  ? 'This signs out and removes your 4-digit PIN from this device. Your habits stay safely synced in Supabase.'
+                  : 'Your habits stay safely synced in Supabase and will be waiting when you link your account again.',
         ),
         actions: [
           TextButton(
@@ -188,7 +189,7 @@ class ProfileScreen extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Sign out'),
+            child: const Text('Unlink'),
           ),
         ],
       ),
@@ -197,10 +198,18 @@ class ProfileScreen extends StatelessWidget {
     if (confirmed == true) {
       habitController.clear(
         userId: authController.user?.id,
-        preserveOfflineData: hasPin || pending > 0,
+        preserveOfflineData: pending > 0,
       );
-      await authController.signOut();
+      await authController.signOut(removeDevicePin: true);
     }
+  }
+
+  Future<void> _lockWithPin(BuildContext context) async {
+    if (!authController.currentUserHasLocalPin) {
+      await _configureOfflinePin(context);
+      if (!authController.currentUserHasLocalPin) return;
+    }
+    authController.lockApp();
   }
 
   @override
@@ -293,14 +302,14 @@ class ProfileScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Offline 4-digit PIN', style: textTheme.titleSmall),
+                        Text('Device 4-digit PIN', style: textTheme.titleSmall),
                         const SizedBox(height: 2),
                         Text(
                           hasPin
                               ? (pending > 0
-                                  ? 'Active · $pending pending sync'
-                                  : 'Active — unlock without Wi-Fi')
-                              : 'Set a PIN to log in offline',
+                                  ? 'Locked to this device · $pending pending sync'
+                                  : 'Locked to this device · online & offline')
+                              : 'Set a 4-digit PIN to unlock on this device',
                           style: textTheme.bodySmall,
                         ),
                       ],
@@ -386,13 +395,27 @@ class ProfileScreen extends StatelessWidget {
                 const SizedBox(height: 8),
               ],
             const SizedBox(height: 24),
-            OutlinedButton.icon(
-              onPressed: () => _confirmSignOut(context),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error,
+            PebbleGradientButton(
+              onPressed: () => _lockWithPin(context),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.lock_outline_rounded, size: 19),
+                  const SizedBox(width: 8),
+                  Text(hasPin ? 'Lock app' : 'Set PIN & lock app'),
+                ],
               ),
-              icon: const Icon(Icons.logout_rounded, size: 18),
-              label: const Text('Sign out'),
+            ),
+            const SizedBox(height: 12),
+            PebbleTapScale(
+              child: OutlinedButton.icon(
+                onPressed: () => _confirmSignOut(context),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                ),
+                icon: const Icon(Icons.logout_rounded, size: 18),
+                label: const Text('Sign out & unlink this device'),
+              ),
             ),
           ],
         );

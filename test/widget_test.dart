@@ -237,22 +237,24 @@ void main() {
     expect(find.text('One small habit\nat a time.'), findsOneWidget);
     expect(find.text('Try interactive demo'), findsNothing);
 
-    await tester.tap(find.text('Get started'));
+    await tester.tap(find.text('Already have an account? Link with email'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Welcome back'), findsOneWidget);
-    final signInBtn = find.widgetWithText(FilledButton, 'Sign in');
-    await tester.ensureVisible(signInBtn);
-    await tester.tap(signInBtn);
+    expect(find.text('Link existing account'), findsOneWidget);
+    final linkBtn = find.widgetWithText(FilledButton, 'Link this device');
+    await tester.ensureVisible(linkBtn);
+    await tester.tap(linkBtn);
     await tester.pump();
     expect(find.text('Enter your email address.'), findsOneWidget);
 
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), 'mina@happits.app');
     await tester.enterText(fields.at(1), 'Secure123');
-    await tester.ensureVisible(signInBtn);
-    await tester.tap(signInBtn);
+    await tester.enterText(fields.at(2), '2468');
+    await tester.enterText(fields.at(3), '2468');
+    await tester.ensureVisible(linkBtn);
+    await tester.tap(linkBtn);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
@@ -280,6 +282,19 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('mina@happits.app'), findsOneWidget);
+
+    // Lock app -> returns to 4-box device PIN login -> typing 4-digit PIN unlocks online!
+    final lockBtn = find.widgetWithText(FilledButton, 'Lock app');
+    await tester.ensureVisible(lockBtn);
+    await tester.tap(lockBtn);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Welcome back'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('device_pin_field')), '2468');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Hi, Mina.'), findsOneWidget);
   });
 
   testWidgets('enforces strong password and 4-digit PIN rules on sign-up',
@@ -315,10 +330,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text('Create'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), 'Mina');
     await tester.enterText(fields.at(1), 'mina@happits.app');
@@ -330,7 +341,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Use at least 8 characters.'), findsOneWidget);
-    expect(find.text('Enter a 4-digit PIN.'), findsOneWidget);
+    expect(find.text('Enter a 4-digit numeric PIN.'), findsOneWidget);
   });
 
   testWidgets('shows animated global offline pill across screens when Wi-Fi drops',
