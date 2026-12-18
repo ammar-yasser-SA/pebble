@@ -58,8 +58,16 @@ class _AuthScreenState extends State<AuthScreen>
   }
 
   void _syncInitialStateFromVault() {
+    final preferLink = widget.authController.consumePreferLinkEmail();
     final accounts = widget.authController.savedPinAccounts;
-    if (accounts.isNotEmpty) {
+    if (preferLink) {
+      if (accounts.isNotEmpty) {
+        _emailCtrl.text =
+            widget.authController.user?.email ?? accounts.first.email;
+      }
+      _step = _AuthStep.credentials;
+      _mode = _AuthMode.linkEmail;
+    } else if (accounts.isNotEmpty) {
       final preferred = widget.authController.user?.email;
       final match = accounts.where(
         (r) =>

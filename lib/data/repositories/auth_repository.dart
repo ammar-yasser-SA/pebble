@@ -54,6 +54,7 @@ class SupabaseAuthRepository implements AuthRepository {
 
   /// Registered in AndroidManifest.xml and Supabase Auth Redirect URLs.
   static const String redirectUrl = 'happits://login-callback';
+  static const _timeout = Duration(seconds: 12);
 
   final SupabaseClient _client;
 
@@ -84,10 +85,12 @@ class SupabaseAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) async {
-    final res = await _client.auth.signInWithPassword(
-      email: email.trim(),
-      password: password,
-    );
+    final res = await _client.auth
+        .signInWithPassword(
+          email: email.trim(),
+          password: password,
+        )
+        .timeout(_timeout);
     final profile = _mapUser(res.user);
     if (profile == null) {
       throw const AuthException('Could not load your account. Please try again.');
@@ -104,12 +107,14 @@ class SupabaseAuthRepository implements AuthRepository {
     String? pinHash,
   }) async {
     final cleanedName = displayName.trim();
-    final res = await _client.auth.signUp(
-      email: email.trim(),
-      password: password,
-      emailRedirectTo: redirectUrl,
-      data: {'display_name': cleanedName},
-    );
+    final res = await _client.auth
+        .signUp(
+          email: email.trim(),
+          password: password,
+          emailRedirectTo: redirectUrl,
+          data: {'display_name': cleanedName},
+        )
+        .timeout(_timeout);
     final profile = _mapUser(res.user);
     if (res.session == null) {
       return SignUpOutcome(
@@ -137,10 +142,12 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> sendPasswordReset(String email) async {
-    await _client.auth.resetPasswordForEmail(
-      email.trim(),
-      redirectTo: redirectUrl,
-    );
+    await _client.auth
+        .resetPasswordForEmail(
+          email.trim(),
+          redirectTo: redirectUrl,
+        )
+        .timeout(_timeout);
   }
 
   @override

@@ -154,6 +154,7 @@ class AuthController extends ChangeNotifier {
   bool _isOfflineSession = false;
   bool _isLocked = false;
   bool _initialized = false;
+  bool _preferLinkEmailOnLock = false;
   List<SavedPinRecord> _savedPinAccounts = const [];
   String? _error;
   String? _infoMessage;
@@ -202,11 +203,18 @@ class AuthController extends ChangeNotifier {
 
   /// Locks the app back to the 4-digit PIN screen without destroying this device's
   /// Supabase session, so unlocking with PIN works both online and offline.
-  void lockApp() {
+  void lockApp({bool openLinkEmail = false}) {
     _isLocked = true;
+    _preferLinkEmailOnLock = openLinkEmail;
     _error = null;
     _infoMessage = null;
     notifyListeners();
+  }
+
+  bool consumePreferLinkEmail() {
+    final val = _preferLinkEmailOnLock;
+    _preferLinkEmailOnLock = false;
+    return val;
   }
 
   void clearMessages() {

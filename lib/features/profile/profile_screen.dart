@@ -231,7 +231,9 @@ class ProfileScreen extends StatelessWidget {
         final user = authController.user;
         final archived = habitController.archivedHabits;
         final hasPin = authController.currentUserHasLocalPin;
+        final hasLiveCloud = authController.hasLiveSupabaseSession;
         final pending = habitController.pendingSyncCount;
+        final isSyncing = habitController.isSyncing;
         final soundsOn = soundController?.enabled ?? true;
 
         return ListView(
@@ -330,6 +332,59 @@ class ProfileScreen extends StatelessWidget {
                 ],
               ),
             ),
+            if (pending > 0 || !hasLiveCloud) ...[
+              const SizedBox(height: 12),
+              BotanicalCard(
+                borderRadius: 22,
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: colors.blossomWash,
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(
+                        isSyncing
+                            ? Icons.sync_rounded
+                            : Icons.cloud_upload_outlined,
+                        size: 21,
+                        color: colors.blossomInk,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Cloud sync', style: textTheme.titleSmall),
+                          const SizedBox(height: 2),
+                          Text(
+                            isSyncing
+                                ? 'Syncing $pending ${pending == 1 ? 'change' : 'changes'}...'
+                                : !hasLiveCloud
+                                    ? (pending > 0
+                                        ? '$pending ${pending == 1 ? 'change' : 'changes'} saved locally — link email to sync'
+                                        : 'Local PIN mode — link email once to sync to cloud')
+                                    : '$pending ${pending == 1 ? 'change' : 'changes'} saved locally — syncs when Wi-Fi returns',
+                            style: textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!isSyncing)
+                      TextButton(
+                        onPressed: hasLiveCloud
+                            ? () => habitController.syncPendingChanges()
+                            : () => authController.lockApp(openLinkEmail: true),
+                        child: Text(hasLiveCloud ? 'Sync' : 'Link'),
+                      ),
+                  ],
+                ),
+              ),
+            ],
             if (soundController != null) ...[
               const SizedBox(height: 12),
               BotanicalCard(

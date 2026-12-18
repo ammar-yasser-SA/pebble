@@ -181,14 +181,6 @@ class _TodayScreenState extends State<TodayScreen> {
                         completionRatioFor: hc.completionRatioForDate,
                       ),
                       const SizedBox(height: 16),
-                      if (hc.pendingSyncCount > 0) ...[
-                        _PendingSyncBanner(
-                          count: hc.pendingSyncCount,
-                          syncing: hc.isSyncing,
-                          onSyncNow: () => hc.syncPendingChanges(),
-                        ),
-                        const SizedBox(height: 12),
-                      ],
                       if (hc.error != null) ...[
                         _ErrorRetryCard(
                           message: hc.error!,
@@ -519,48 +511,6 @@ class _LoadingSkeletonList extends StatelessWidget {
           const SizedBox(height: 10),
         ],
       ],
-    );
-  }
-}
-
-class _PendingSyncBanner extends StatelessWidget {
-  const _PendingSyncBanner({
-    required this.count,
-    required this.syncing,
-    required this.onSyncNow,
-  });
-
-  final int count;
-  final bool syncing;
-  final VoidCallback onSyncNow;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.happitsColors;
-    return BotanicalCard(
-      borderRadius: 16,
-      color: colors.surfaceMuted,
-      borderColor: colors.border,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(
-        children: [
-          Icon(Icons.cloud_upload_outlined, size: 18, color: colors.inkMuted),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              '$count ${count == 1 ? 'change' : 'changes'} saved locally — syncs when Wi-Fi returns',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: colors.ink, fontWeight: FontWeight.w600),
-            ),
-          ),
-          TextButton(
-            onPressed: syncing ? null : onSyncNow,
-            child: Text(syncing ? 'Syncing…' : 'Sync'),
-          ),
-        ],
-      ),
     );
   }
 }

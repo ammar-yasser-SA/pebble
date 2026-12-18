@@ -25,6 +25,8 @@ abstract class HabitRepository {
 class SupabaseHabitRepository implements HabitRepository {
   SupabaseHabitRepository(this._client);
 
+  static const _timeout = Duration(seconds: 12);
+
   final SupabaseClient _client;
 
   @override
@@ -33,7 +35,8 @@ class SupabaseHabitRepository implements HabitRepository {
         .from('habits')
         .select()
         .order('sort_order', ascending: true)
-        .order('created_at', ascending: true);
+        .order('created_at', ascending: true)
+        .timeout(_timeout);
 
     return (rows as List<dynamic>)
         .map((r) => Habit.fromJson(Map<String, dynamic>.from(r as Map)))
@@ -47,7 +50,8 @@ class SupabaseHabitRepository implements HabitRepository {
         .from('habit_logs')
         .select()
         .gte('completed_on', iso)
-        .order('completed_on', ascending: false);
+        .order('completed_on', ascending: false)
+        .timeout(_timeout);
 
     return (rows as List<dynamic>)
         .map((r) => HabitLog.fromJson(Map<String, dynamic>.from(r as Map)))
@@ -72,7 +76,8 @@ class SupabaseHabitRepository implements HabitRepository {
         .from('habits')
         .insert(_draftToInsertRow(draft, userId))
         .select()
-        .single();
+        .single()
+        .timeout(_timeout);
     return Habit.fromJson(Map<String, dynamic>.from(row));
   }
 
@@ -85,7 +90,8 @@ class SupabaseHabitRepository implements HabitRepository {
     final rows = await _client
         .from('habits')
         .insert([for (final d in drafts) _draftToInsertRow(d, userId)])
-        .select();
+        .select()
+        .timeout(_timeout);
     return (rows as List<dynamic>)
         .map((r) => Habit.fromJson(Map<String, dynamic>.from(r as Map)))
         .toList();
@@ -98,13 +104,14 @@ class SupabaseHabitRepository implements HabitRepository {
         .update(habit.toUpdateJson())
         .eq('id', habit.id)
         .select()
-        .single();
+        .single()
+        .timeout(_timeout);
     return Habit.fromJson(Map<String, dynamic>.from(row));
   }
 
   @override
   Future<void> deleteHabit(String habitId) async {
-    await _client.from('habits').delete().eq('id', habitId);
+    await _client.from('habits').delete().eq('id', habitId).timeout(_timeout);
   }
 
   @override
@@ -120,7 +127,8 @@ class SupabaseHabitRepository implements HabitRepository {
           .from('habit_logs')
           .delete()
           .eq('habit_id', habitId)
-          .eq('completed_on', isoDate);
+          .eq('completed_on', isoDate)
+          .timeout(_timeout);
       return null;
     }
 
@@ -136,7 +144,8 @@ class SupabaseHabitRepository implements HabitRepository {
           onConflict: 'habit_id,completed_on',
         )
         .select()
-        .single();
+        .single()
+        .timeout(_timeout);
 
     return HabitLog.fromJson(Map<String, dynamic>.from(row));
   }

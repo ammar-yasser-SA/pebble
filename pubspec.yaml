@@ -1,5 +1,5 @@
 name: happits
-description: "Happits — botanical habit tracker built with Flutter and Supabase."
+description: "Pebble. — calm daily habit tracker built with Flutter and Supabase."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -62,11 +62,6 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
-  assets:
-    - assets/images/mascot.jpg
-    - assets/images/mascot_animated.webp
-    - assets/images/mascot_static.webp
-    - assets/images/mascot_banner.webp
   fonts:
     - family: Nunito
       fonts:
