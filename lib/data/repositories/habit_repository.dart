@@ -8,6 +8,10 @@ abstract class HabitRepository {
   Future<List<Habit>> fetchHabits();
   Future<List<HabitLog>> fetchLogsSince(DateTime sinceDate);
   Future<Habit> createHabit(HabitDraft draft, {required String userId});
+  Future<List<Habit>> createHabitsBatch(
+    List<HabitDraft> drafts, {
+    required String userId,
+  });
   Future<Habit> updateHabit(Habit habit);
   Future<void> deleteHabit(String habitId);
   Future<HabitLog?> setLogCount({
@@ -50,23 +54,41 @@ class SupabaseHabitRepository implements HabitRepository {
         .toList();
   }
 
+  Map<String, dynamic> _draftToInsertRow(HabitDraft draft, String userId) => {
+        'user_id': userId,
+        'title': draft.title.trim(),
+        'description': draft.description.trim(),
+        'icon_key': draft.iconKey,
+        'color_key': draft.colorKey,
+        'frequency_type': draft.frequency.value,
+        'target_days': draft.targetDays,
+        'target_count': draft.targetCount,
+        'reminder_time': draft.reminderTime,
+      };
+
   @override
   Future<Habit> createHabit(HabitDraft draft, {required String userId}) async {
-    final payload = {
-      'user_id': userId,
-      'title': draft.title.trim(),
-      'description': draft.description.trim(),
-      'icon_key': draft.iconKey,
-      'color_key': draft.colorKey,
-      'frequency_type': draft.frequency.value,
-      'target_days': draft.targetDays,
-      'target_count': draft.targetCount,
-      'reminder_time': draft.reminderTime,
-    };
-
-    final row =
-        await _client.from('habits').insert(payload).select().single();
+    final row = await _client
+        .from('habits')
+        .insert(_draftToInsertRow(draft, userId))
+        .select()
+        .single();
     return Habit.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  @override
+  Future<List<Habit>> createHabitsBatch(
+    List<HabitDraft> drafts, {
+    required String userId,
+  }) async {
+    if (drafts.isEmpty) return const [];
+    final rows = await _client
+        .from('habits')
+        .insert([for (final d in drafts) _draftToInsertRow(d, userId)])
+        .select();
+    return (rows as List<dynamic>)
+        .map((r) => Habit.fromJson(Map<String, dynamic>.from(r as Map)))
+        .toList();
   }
 
   @override

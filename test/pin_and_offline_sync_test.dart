@@ -101,6 +101,21 @@ class _SyncTestHabitRepo implements HabitRepository {
     return created;
   }
 
+  int batchCallCount = 0;
+
+  @override
+  Future<List<Habit>> createHabitsBatch(
+    List<HabitDraft> drafts, {
+    required String userId,
+  }) async {
+    batchCallCount++;
+    final out = <Habit>[];
+    for (final d in drafts) {
+      out.add(await createHabit(d, userId: userId));
+    }
+    return out;
+  }
+
   @override
   Future<Habit> updateHabit(Habit habit) async {
     final i = remoteHabits.indexWhere((h) => h.id == habit.id);
@@ -326,6 +341,32 @@ void main() {
       expect(hc.pendingSyncCount, 0);
       expect(repo.remoteHabits.length, 1);
       expect(repo.remoteHabits.first.title, 'Drink water');
+    });
+
+    test(
+        'createHabitsBatchOptimistic renders all habits instantly and remaps IDs in 1 batch call',
+        () async {
+      final repo = _SyncTestHabitRepo();
+      final hc = HabitController(repo, cache: const NoopHabitCache());
+      addTearDown(hc.dispose);
+
+      await hc.createHabitsBatchOptimistic(
+        const [
+          HabitDraft(title: 'Meditate'),
+          HabitDraft(title: 'Stretch'),
+        ],
+        userId: 'u-batch',
+      );
+
+      // Visible immediately before background sync finishes!
+      expect(hc.activeHabits.length, 2);
+      expect(hc.activeHabits.map((h) => h.title), ['Meditate', 'Stretch']);
+
+      // Let background single batch insert settle -> IDs seamlessly remapped to server IDs
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(repo.batchCallCount, 1);
+      expect(repo.remoteHabits.length, 2);
+      expect(hc.activeHabits.every((h) => h.id.startsWith('srv-')), isTrue);
     });
   });
 }

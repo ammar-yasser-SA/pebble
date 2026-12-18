@@ -87,15 +87,10 @@ class _TodayScreenState extends State<TodayScreen> {
   ) async {
     final userId = widget.authController.user?.id;
     if (userId == null) return;
-    for (final draft in drafts) {
-      final err =
-          await widget.habitController.createHabit(draft, userId: userId);
-      if (err != null && context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(err)));
-        break;
-      }
-    }
+    await widget.habitController.createHabitsBatchOptimistic(
+      drafts,
+      userId: userId,
+    );
   }
 
   @override

@@ -81,11 +81,14 @@ class _HabitPickerOnboardingState extends State<HabitPickerOnboarding> {
   Future<void> _submit() async {
     if (_selectedIndices.isEmpty || _saving) return;
     setState(() => _saving = true);
-    final chosen = _selectedIndices
-        .map((i) => HabitPickerOnboarding.curatedStarters[i])
-        .toList();
-    await widget.onAddHabits(chosen);
-    if (mounted) setState(() => _saving = false);
+    try {
+      final chosen = _selectedIndices
+          .map((i) => HabitPickerOnboarding.curatedStarters[i])
+          .toList();
+      await widget.onAddHabits(chosen);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override

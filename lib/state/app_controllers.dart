@@ -985,6 +985,112 @@ class HabitController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Instant optimistic batch habit creation (0 ms perceived latency for onboarding):
+  /// renders all selected habits immediately on Today, then pushes a single batch
+  /// insert to Supabase in the background (or queues offline if no live cloud session).
+  Future<void> createHabitsBatchOptimistic(
+    List<HabitDraft> drafts, {
+    required String userId,
+  }) async {
+    if (drafts.isEmpty) return;
+    _activeUserId = userId;
+
+    final now = DateTime.now();
+    final baseMicros = now.microsecondsSinceEpoch;
+    final locals = <Habit>[
+      for (var i = 0; i < drafts.length; i++)
+        Habit(
+          id: 'local-${baseMicros + i}',
+          userId: userId,
+          title: drafts[i].title.trim(),
+          description: drafts[i].description.trim(),
+          iconKey: drafts[i].iconKey,
+          colorKey: drafts[i].colorKey,
+          frequency: drafts[i].frequency,
+          targetDays: drafts[i].targetDays,
+          targetCount: drafts[i].targetCount,
+          reminderTime: drafts[i].reminderTime,
+          createdAt: now,
+        ),
+    ];
+
+    // 1. Update UI immediately in 1 frame (0 ms wait).
+    _habits = [..._habits, ...locals];
+    _loadedOnce = true;
+    notifyListeners();
+
+    // Persist cache + widget + any reminders without blocking UI transition.
+    unawaited(_persistAndPushWidget());
+    for (final h in locals) {
+      if (h.reminderTime != null) {
+        unawaited(_reminders.syncReminder(h));
+      }
+    }
+
+    Future<void> queueAllLocally() async {
+      _isOffline = true;
+      for (final localHabit in locals) {
+        await _syncQueue.enqueue(
+          userId,
+          PendingSyncOp(
+            id: 'op-create-${localHabit.id}',
+            type: SyncOpType.createHabit,
+            payload: {
+              'local_id': localHabit.id,
+              'title': localHabit.title,
+              'description': localHabit.description,
+              'icon_key': localHabit.iconKey,
+              'color_key': localHabit.colorKey,
+              'frequency_type': localHabit.frequency.value,
+              'target_days': localHabit.targetDays,
+              'target_count': localHabit.targetCount,
+              'reminder_time': localHabit.reminderTime,
+            },
+          ),
+        );
+      }
+      await _refreshPendingCount();
+      await _persistAndPushWidget();
+      notifyListeners();
+    }
+
+    if (_shouldQueueLocally) {
+      unawaited(queueAllLocally());
+      return;
+    }
+
+    // 2. Single multi-row batch insert in background; seamlessly remap local IDs -> server UUIDs.
+    unawaited(() async {
+      try {
+        final created =
+            await _repo.createHabitsBatch(drafts, userId: userId);
+        if (created.length == locals.length) {
+          final idMap = <String, Habit>{
+            for (var i = 0; i < locals.length; i++) locals[i].id: created[i],
+          };
+          _habits = _habits.map((h) => idMap[h.id] ?? h).toList();
+          // Also remap any check-offs the user tapped before the batch response returned.
+          _logs = _logs.map((l) {
+            final server = idMap[l.habitId];
+            if (server == null) return l;
+            return HabitLog(
+              id: l.id,
+              habitId: server.id,
+              userId: l.userId,
+              completedOn: l.completedOn,
+              count: l.count,
+            );
+          }).toList();
+          await _persistAndPushWidget();
+          notifyListeners();
+        }
+      } catch (e) {
+        if (isNetworkError(e)) _connectivity?.markOfflineFromError();
+        await queueAllLocally();
+      }
+    }());
+  }
+
   Future<String?> createHabit(HabitDraft draft, {required String userId}) async {
     _activeUserId = userId;
 
@@ -996,7 +1102,7 @@ class HabitController extends ChangeNotifier {
     try {
       final created = await _repo.createHabit(draft, userId: userId);
       _habits = [..._habits, created];
-      await _reminders.syncReminder(created);
+      unawaited(_reminders.syncReminder(created));
       unawaited(_persistAndPushWidget());
       notifyListeners();
       return null;
@@ -1030,7 +1136,7 @@ class HabitController extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
     _habits = [..._habits, localHabit];
-    await _reminders.syncReminder(localHabit);
+    unawaited(_reminders.syncReminder(localHabit));
     await _syncQueue.enqueue(
       userId,
       PendingSyncOp(

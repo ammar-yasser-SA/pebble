@@ -50,19 +50,24 @@ class LocalReminderService implements ReminderService {
   Future<void> initialize() async {
     if (_initialized || kIsWeb) return;
 
-    tz_data.initializeTimeZones();
-    _configureLocalTimezone();
+    try {
+      tz_data.initializeTimeZones();
+      _configureLocalTimezone();
 
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const iosInit = DarwinInitializationSettings(
-      requestAlertPermission: false,
-      requestBadgePermission: false,
-      requestSoundPermission: false,
-    );
-    const settings = InitializationSettings(android: androidInit, iOS: iosInit);
+      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const iosInit = DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      );
+      const settings =
+          InitializationSettings(android: androidInit, iOS: iosInit);
 
-    await _plugin.initialize(settings);
-    _initialized = true;
+      await _plugin.initialize(settings);
+      _initialized = true;
+    } catch (_) {
+      // Never block or freeze habit creation if platform notification init fails.
+    }
   }
 
   /// Resolves a timezone location matching the device's current UTC offset
@@ -103,68 +108,83 @@ class LocalReminderService implements ReminderService {
   @override
   Future<void> syncReminder(Habit habit) async {
     if (kIsWeb) return;
-    await initialize();
 
     final timeStr = habit.reminderTime;
-    if (habit.isArchived || timeStr == null || timeStr.isEmpty) {
-      await cancelReminder(habit.id);
+    final hasReminder =
+        !habit.isArchived && timeStr != null && timeStr.isNotEmpty;
+
+    // Fast path: never pay timezone DB decompression or native plugin IPC
+    // when creating/editing a habit that has no reminder set.
+    if (!hasReminder) {
+      if (_initialized) {
+        await cancelReminder(habit.id);
+      }
       return;
     }
+
+    await initialize();
+    if (!_initialized) return;
 
     final parsed = parseHourMinute(timeStr);
     if (parsed == null) return;
 
-    final now = tz.TZDateTime.now(tz.local);
-    var scheduled = tz.TZDateTime(
-      tz.local,
-      now.year,
-      now.month,
-      now.day,
-      parsed.$1,
-      parsed.$2,
-    );
-    if (!scheduled.isAfter(now)) {
-      scheduled = scheduled.add(const Duration(days: 1));
+    try {
+      final now = tz.TZDateTime.now(tz.local);
+      var scheduled = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day,
+        parsed.$1,
+        parsed.$2,
+      );
+      if (!scheduled.isAfter(now)) {
+        scheduled = scheduled.add(const Duration(days: 1));
+      }
+
+      const details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channelId,
+          _channelName,
+          channelDescription: _channelDesc,
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+        ),
+        iOS: DarwinNotificationDetails(),
+      );
+
+      await _plugin.zonedSchedule(
+        _idFor(habit.id),
+        habit.title,
+        habit.description.isNotEmpty
+            ? habit.description
+            : 'Time to check in on your habit.',
+        scheduled,
+        details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: DateTimeComponents.time,
+      );
+    } catch (_) {
+      // Keep habit creation/updates resilient even if OS denies or fails scheduling.
     }
-
-    const details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        _channelId,
-        _channelName,
-        channelDescription: _channelDesc,
-        importance: Importance.defaultImportance,
-        priority: Priority.defaultPriority,
-      ),
-      iOS: DarwinNotificationDetails(),
-    );
-
-    await _plugin.zonedSchedule(
-      _idFor(habit.id),
-      habit.title,
-      habit.description.isNotEmpty
-          ? habit.description
-          : 'Time to check in on your habit.',
-      scheduled,
-      details,
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-      matchDateTimeComponents: DateTimeComponents.time,
-    );
   }
 
   @override
   Future<void> cancelReminder(String habitId) async {
-    if (kIsWeb) return;
-    await initialize();
-    await _plugin.cancel(_idFor(habitId));
+    if (kIsWeb || !_initialized) return;
+    try {
+      await _plugin.cancel(_idFor(habitId));
+    } catch (_) {}
   }
 
   @override
   Future<void> cancelAll() async {
-    if (kIsWeb) return;
-    await initialize();
-    await _plugin.cancelAll();
+    if (kIsWeb || !_initialized) return;
+    try {
+      await _plugin.cancelAll();
+    } catch (_) {}
   }
 
   static (int, int)? parseHourMinute(String raw) {

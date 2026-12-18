@@ -135,6 +135,18 @@ class _FakeHabitRepository implements HabitRepository {
   }
 
   @override
+  Future<List<Habit>> createHabitsBatch(
+    List<HabitDraft> drafts, {
+    required String userId,
+  }) async {
+    final out = <Habit>[];
+    for (final d in drafts) {
+      out.add(await createHabit(d, userId: userId));
+    }
+    return out;
+  }
+
+  @override
   Future<Habit> updateHabit(Habit habit) async {
     final idx = _habits.indexWhere((h) => h.id == habit.id);
     if (idx >= 0) _habits[idx] = habit;
