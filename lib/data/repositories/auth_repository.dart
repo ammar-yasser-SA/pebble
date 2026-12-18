@@ -1,0 +1,146 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../models/user_profile.dart';
+
+class SignUpOutcome {
+  const SignUpOutcome({
+    required this.requiresEmailVerification,
+    this.profile,
+  });
+
+  final bool requiresEmailVerification;
+  final UserProfile? profile;
+}
+
+abstract class AuthRepository {
+  UserProfile? get currentUser;
+  Stream<UserProfile?> get authStateChanges;
+
+  Future<UserProfile> signIn({
+    required String email,
+    required String password,
+  });
+
+  Future<SignUpOutcome> signUp({
+    required String email,
+    required String password,
+    required String displayName,
+  });
+
+  Future<void> sendPasswordReset(String email);
+  Future<UserProfile> updateDisplayName(String displayName);
+  Future<void> signOut();
+}
+
+class SupabaseAuthRepository implements AuthRepository {
+  SupabaseAuthRepository(this._client);
+
+  final SupabaseClient _client;
+
+  UserProfile? _mapUser(User? user) {
+    if (user == null) return null;
+    final metaName = user.userMetadata?['display_name'] as String?;
+    return UserProfile(
+      id: user.id,
+      email: user.email ?? '',
+      displayName: (metaName ?? '').trim(),
+    );
+  }
+
+  @override
+  UserProfile? get currentUser => _mapUser(_client.auth.currentUser);
+
+  @override
+  Stream<UserProfile?> get authStateChanges =>
+      _client.auth.onAuthStateChange.map((event) => _mapUser(event.session?.user));
+
+  @override
+  Future<UserProfile> signIn({
+    required String email,
+    required String password,
+  }) async {
+    final res = await _client.auth.signInWithPassword(
+      email: email.trim(),
+      password: password,
+    );
+    final profile = _mapUser(res.user);
+    if (profile == null) {
+      throw const AuthException('Could not load your account. Please try again.');
+    }
+    return _hydrateProfile(profile);
+  }
+
+  @override
+  Future<SignUpOutcome> signUp({
+    required String email,
+    required String password,
+    required String displayName,
+  }) async {
+    final cleanedName = displayName.trim();
+    final res = await _client.auth.signUp(
+      email: email.trim(),
+      password: password,
+      data: {'display_name': cleanedName},
+    );
+    final profile = _mapUser(res.user);
+    if (res.session == null) {
+      return SignUpOutcome(
+        requiresEmailVerification: true,
+        profile: profile,
+      );
+    }
+    return SignUpOutcome(
+      requiresEmailVerification: false,
+      profile: profile == null ? null : await _hydrateProfile(profile),
+    );
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    await _client.auth.resetPasswordForEmail(email.trim());
+  }
+
+  @override
+  Future<UserProfile> updateDisplayName(String displayName) async {
+    final cleaned = displayName.trim();
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw const AuthException('You need to sign in first.');
+    }
+
+    await _client.auth.updateUser(
+      UserAttributes(data: {'display_name': cleaned}),
+    );
+
+    await _client.from('profiles').upsert({
+      'id': user.id,
+      'display_name': cleaned,
+    });
+
+    return UserProfile(
+      id: user.id,
+      email: user.email ?? '',
+      displayName: cleaned,
+    );
+  }
+
+  @override
+  Future<void> signOut() => _client.auth.signOut();
+
+  Future<UserProfile> _hydrateProfile(UserProfile fallback) async {
+    try {
+      final row = await _client
+          .from('profiles')
+          .select('display_name')
+          .eq('id', fallback.id)
+          .maybeSingle();
+      final dbName = (row?['display_name'] as String?)?.trim() ?? '';
+      if (dbName.isNotEmpty) {
+        return fallback.copyWith(displayName: dbName);
+      }
+    } catch (_) {
+      // Keep auth metadata fallback if profile row hasn't synced yet.
+    }
+    return fallback;
+  }
+}

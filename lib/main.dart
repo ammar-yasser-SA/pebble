@@ -1,0 +1,47 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'app.dart';
+import 'core/config/app_config.dart';
+import 'core/services/reminder_service.dart';
+import 'data/repositories/auth_repository.dart';
+import 'data/repositories/habit_repository.dart';
+import 'state/app_controllers.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final themeController = await ThemeController.load();
+
+  if (!AppConfig.isSupabaseConfigured) {
+    runApp(
+      HappitsApp(
+        isConfigured: false,
+        themeController: themeController,
+      ),
+    );
+    return;
+  }
+
+  await Supabase.initialize(
+    url: AppConfig.supabaseUrl,
+    publishableKey: AppConfig.supabaseKey,
+  );
+
+  final client = Supabase.instance.client;
+  final reminderService = LocalReminderService();
+  final authController = AuthController(SupabaseAuthRepository(client));
+  final habitController = HabitController(
+    SupabaseHabitRepository(client),
+    reminders: reminderService,
+  );
+
+  runApp(
+    HappitsApp(
+      isConfigured: true,
+      authController: authController,
+      habitController: habitController,
+      themeController: themeController,
+    ),
+  );
+}

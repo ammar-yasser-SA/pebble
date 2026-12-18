@@ -1,0 +1,523 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme/app_palette.dart';
+import '../../core/utils/date_utils.dart';
+import '../../data/models/habit.dart';
+import '../../shared/widgets/botanical_card.dart';
+import '../../shared/widgets/skeleton_box.dart';
+import '../../state/app_controllers.dart';
+import '../habits/habit_editor_sheet.dart';
+import '../onboarding/habit_picker_screen.dart';
+import 'widgets/habit_tile.dart';
+import 'widgets/week_strip.dart';
+
+class TodayScreen extends StatefulWidget {
+  const TodayScreen({
+    super.key,
+    required this.authController,
+    required this.habitController,
+    required this.onCreateHabit,
+  });
+
+  final AuthController authController;
+  final HabitController habitController;
+  final Future<void> Function({HabitDraft? initialDraft}) onCreateHabit;
+
+  @override
+  State<TodayScreen> createState() => _TodayScreenState();
+}
+
+class _TodayScreenState extends State<TodayScreen> {
+  bool _skippedOnboarding = false;
+  bool _hideDone = false;
+
+  Future<void> _handleEditHabit(BuildContext context, Habit habit) async {
+    final result = await showHabitEditorSheet(
+      context,
+      existing: habit,
+      onRequestReminderPermission:
+          widget.habitController.reminders.requestPermissionIfNeeded,
+    );
+    if (result == null || !context.mounted) return;
+
+    String? error;
+    if (result.deleteRequested) {
+      error = await widget.habitController.deleteHabit(habit.id);
+    } else if (result.toggleArchiveRequested) {
+      error = await widget.habitController.toggleArchive(habit);
+    } else if (result.draft != null) {
+      final d = result.draft!;
+      error = await widget.habitController.updateHabit(
+        habit.copyWith(
+          title: d.title,
+          description: d.description,
+          iconKey: d.iconKey,
+          colorKey: d.colorKey,
+          frequency: d.frequency,
+          targetDays: d.targetDays,
+          targetCount: d.targetCount,
+          reminderTime: d.reminderTime,
+          clearReminderTime: d.reminderTime == null,
+        ),
+      );
+    }
+
+    if (error != null && context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
+  Future<void> _handleStepHabit(BuildContext context, Habit habit) async {
+    final userId = widget.authController.user?.id;
+    if (userId == null) return;
+    final error =
+        await widget.habitController.stepHabit(habit, userId: userId);
+    if (error != null && context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
+  Future<void> _handleAddOnboardingHabits(
+    BuildContext context,
+    List<HabitDraft> drafts,
+  ) async {
+    final userId = widget.authController.user?.id;
+    if (userId == null) return;
+    for (final draft in drafts) {
+      final err =
+          await widget.habitController.createHabit(draft, userId: userId);
+      if (err != null && context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err)));
+        break;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.happitsColors;
+    final textTheme = Theme.of(context).textTheme;
+
+    return ListenableBuilder(
+      listenable:
+          Listenable.merge([widget.authController, widget.habitController]),
+      builder: (context, _) {
+        final user = widget.authController.user;
+        final hc = widget.habitController;
+
+        // First-run habit picker when signed in with zero habits yet.
+        if (hc.hasLoaded &&
+            hc.allHabits.isEmpty &&
+            !_skippedOnboarding &&
+            hc.error == null) {
+          return HabitPickerOnboarding(
+            userName: user?.greetingName ?? 'there',
+            onAddHabits: (list) => _handleAddOnboardingHabits(context, list),
+            onSkipBlank: () => setState(() => _skippedOnboarding = true),
+          );
+        }
+
+        final selected = hc.selectedDate;
+        final isToday =
+            HappitsDateUtils.isSameDay(selected, HappitsDateUtils.today());
+        final scheduled = hc.scheduledHabitsFor(selected);
+        final doneCount = hc.completedCountForDate(selected);
+        final ratio = hc.completionRatioForDate(selected);
+        final visible = _hideDone
+            ? scheduled
+                .where((h) => !hc.isCompletedOn(h, selected))
+                .toList(growable: false)
+            : scheduled;
+
+        return RefreshIndicator(
+          onRefresh: hc.loadAll,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isToday
+                                      ? 'Hi, ${user?.greetingName ?? 'there'}.'
+                                      : HappitsDateUtils.formatHeaderDate(
+                                          selected,
+                                        ),
+                                  style: textTheme.headlineMedium,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  isToday
+                                      ? HappitsDateUtils.formatHeaderDate(
+                                          selected,
+                                        )
+                                      : 'Viewing another day',
+                                  style: textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (!isToday)
+                            TextButton(
+                              onPressed: () =>
+                                  hc.selectDate(HappitsDateUtils.today()),
+                              child: const Text('Today'),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      WeekStrip(
+                        selectedDate: selected,
+                        onSelectDate: hc.selectDate,
+                        completionRatioFor: hc.completionRatioForDate,
+                      ),
+                      const SizedBox(height: 16),
+                      if (hc.error != null) ...[
+                        _ErrorRetryCard(
+                          message: hc.error!,
+                          onRetry: hc.loadAll,
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      if (hc.hasLoaded) ...[
+                        _MascotProgressBanner(
+                          completed: doneCount,
+                          total: scheduled.length,
+                          ratio: ratio,
+                        ),
+                        const SizedBox(height: 22),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'My habits',
+                                style: textTheme.headlineSmall,
+                              ),
+                            ),
+                            if (doneCount > 0) ...[
+                              TextButton(
+                                onPressed: () =>
+                                    setState(() => _hideDone = !_hideDone),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: colors.inkMuted,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                ),
+                                child: Text(
+                                  _hideDone ? 'Show done' : 'Hide done',
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            Semantics(
+                              button: true,
+                              label: 'Add habit',
+                              child: Material(
+                                color: Theme.of(context).colorScheme.primary,
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  onTap: () => widget.onCreateHabit(),
+                                  customBorder: const CircleBorder(),
+                                  child: SizedBox(
+                                    width: 44,
+                                    height: 44,
+                                    child: Icon(
+                                      Icons.add_rounded,
+                                      size: 22,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              if (hc.isLoading && !hc.hasLoaded)
+                const SliverPadding(
+                  padding: EdgeInsets.fromLTRB(20, 8, 20, 128),
+                  sliver: SliverToBoxAdapter(child: _LoadingSkeletonList()),
+                )
+              else if (scheduled.isEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 128),
+                  sliver: SliverToBoxAdapter(
+                    child: BotanicalCard(
+                      borderRadius: 22,
+                      padding: const EdgeInsets.all(22),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.spa_outlined,
+                            size: 30,
+                            color: colors.inkMuted,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            hc.activeHabits.isEmpty
+                                ? 'Your day is open'
+                                : 'Nothing scheduled today',
+                            style: textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Tap the + button above to add a small habit you want to build.',
+                            style: textTheme.bodyMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              else if (visible.isEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 128),
+                  sliver: SliverToBoxAdapter(
+                    child: BotanicalCard(
+                      borderRadius: 22,
+                      padding: const EdgeInsets.all(22),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.check_circle_outline_rounded,
+                            size: 30,
+                            color: AppPalette.sageAccent,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'All done for today',
+                            style: textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Every scheduled habit is checked off.',
+                            style: textTheme.bodyMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 128),
+                  sliver: SliverList.separated(
+                    itemCount: visible.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final habit = visible[index];
+                      final count = hc.countFor(habit.id, selected);
+                      final streak = hc.statsFor(habit).currentStreak;
+                      return HabitTile(
+                        habit: habit,
+                        completedCount: count,
+                        currentStreak: streak,
+                        onStep: () => _handleStepHabit(context, habit),
+                        onTap: () => _handleEditHabit(context, habit),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Soft pastel daily progress banner featuring the heart-hugging Happits mascot.
+class _MascotProgressBanner extends StatelessWidget {
+  const _MascotProgressBanner({
+    required this.completed,
+    required this.total,
+    required this.ratio,
+  });
+
+  final int completed;
+  final int total;
+  final double ratio;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.happitsColors;
+    final textTheme = Theme.of(context).textTheme;
+    final disableMotion = MediaQuery.disableAnimationsOf(context);
+    final pct = (ratio * 100).round();
+    final allDone = total > 0 && completed == total;
+
+    final bannerBg = allDone ? colors.sageWash : colors.blossomWash;
+    final accentColor = allDone ? colors.sageInk : colors.blossomInk;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bannerBg,
+        borderRadius: BorderRadius.circular(26),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 126, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Daily progress',
+                  style: textTheme.titleSmall?.copyWith(
+                    color: accentColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  total == 0
+                      ? 'Ready to begin'
+                      : allDone
+                          ? 'All $total done'
+                          : '$completed of $total done',
+                  style: textTheme.headlineSmall?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    height: 8,
+                    width: double.infinity,
+                    color: Colors.white.withValues(
+                      alpha: Theme.of(context).brightness == Brightness.dark
+                          ? 0.16
+                          : 0.92,
+                    ),
+                    child: FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: ratio.clamp(0.0, 1.0),
+                      child: AnimatedContainer(
+                        duration: disableMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        decoration: BoxDecoration(
+                          color: accentColor,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  total == 0 ? 'Add your first habit below' : '$pct% complete',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colors.ink.withValues(alpha: 0.78),
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            right: 8,
+            bottom: 0,
+            top: 6,
+            width: 112,
+            child: IgnorePointer(
+              child: Image.asset(
+                'assets/images/mascot_banner.webp',
+                fit: BoxFit.contain,
+                alignment: Alignment.bottomCenter,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadingSkeletonList extends StatelessWidget {
+  const _LoadingSkeletonList();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const SkeletonBox(height: 124, radius: 26),
+        const SizedBox(height: 22),
+        for (var i = 0; i < 4; i++) ...[
+          const SkeletonBox(height: 74, radius: 22),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+}
+
+class _ErrorRetryCard extends StatelessWidget {
+  const _ErrorRetryCard({
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.happitsColors;
+    final errorColor = Theme.of(context).colorScheme.error;
+
+    return BotanicalCard(
+      borderRadius: 18,
+      color: colors.blossomWash,
+      borderColor: errorColor.withValues(alpha: 0.35),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline_rounded, color: errorColor),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: colors.ink),
+            ),
+          ),
+          TextButton(
+            onPressed: onRetry,
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
+  }
+}

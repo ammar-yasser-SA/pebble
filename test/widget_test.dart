@@ -1,0 +1,283 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:happits/app.dart';
+import 'package:happits/core/utils/date_utils.dart';
+import 'package:happits/data/models/habit.dart';
+import 'package:happits/data/models/habit_log.dart';
+import 'package:happits/data/models/user_profile.dart';
+import 'package:happits/data/repositories/auth_repository.dart';
+import 'package:happits/data/repositories/habit_repository.dart';
+import 'package:happits/state/app_controllers.dart';
+
+class _FakeAuthRepository implements AuthRepository {
+  final _controller = StreamController<UserProfile?>.broadcast();
+  UserProfile? _user;
+
+  @override
+  UserProfile? get currentUser => _user;
+
+  @override
+  Stream<UserProfile?> get authStateChanges => _controller.stream;
+
+  @override
+  Future<UserProfile> signIn({
+    required String email,
+    required String password,
+  }) async {
+    _user = UserProfile(id: 'u1', email: email.trim(), displayName: 'Mina');
+    _controller.add(_user);
+    return _user!;
+  }
+
+  @override
+  Future<SignUpOutcome> signUp({
+    required String email,
+    required String password,
+    required String displayName,
+  }) async {
+    _user = UserProfile(
+      id: 'u1',
+      email: email.trim(),
+      displayName: displayName.trim(),
+    );
+    _controller.add(_user);
+    return SignUpOutcome(requiresEmailVerification: false, profile: _user);
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {}
+
+  @override
+  Future<UserProfile> updateDisplayName(String displayName) async {
+    _user = _user!.copyWith(displayName: displayName.trim());
+    _controller.add(_user);
+    return _user!;
+  }
+
+  @override
+  Future<void> signOut() async {
+    _user = null;
+    _controller.add(null);
+  }
+
+  void dispose() => _controller.close();
+}
+
+class _FakeHabitRepository implements HabitRepository {
+  final List<Habit> _habits = [
+    Habit(
+      id: 'h1',
+      userId: 'u1',
+      title: 'Morning stretch',
+      description: 'Morning',
+      iconKey: 'spa',
+      colorKey: 'sage',
+      createdAt: HappitsDateUtils.today().subtract(const Duration(days: 5)),
+    ),
+  ];
+  final List<HabitLog> _logs = [];
+  int _nextId = 2;
+
+  @override
+  Future<List<Habit>> fetchHabits() async => List.of(_habits);
+
+  @override
+  Future<List<HabitLog>> fetchLogsSince(DateTime sinceDate) async =>
+      List.of(_logs);
+
+  @override
+  Future<Habit> createHabit(HabitDraft draft, {required String userId}) async {
+    final habit = Habit(
+      id: 'h${_nextId++}',
+      userId: userId,
+      title: draft.title,
+      description: draft.description,
+      iconKey: draft.iconKey,
+      colorKey: draft.colorKey,
+      frequency: draft.frequency,
+      targetDays: draft.targetDays,
+      targetCount: draft.targetCount,
+      createdAt: DateTime.now(),
+    );
+    _habits.add(habit);
+    return habit;
+  }
+
+  @override
+  Future<Habit> updateHabit(Habit habit) async {
+    final idx = _habits.indexWhere((h) => h.id == habit.id);
+    if (idx >= 0) _habits[idx] = habit;
+    return habit;
+  }
+
+  @override
+  Future<void> deleteHabit(String habitId) async {
+    _habits.removeWhere((h) => h.id == habitId);
+    _logs.removeWhere((l) => l.habitId == habitId);
+  }
+
+  @override
+  Future<HabitLog?> setLogCount({
+    required String habitId,
+    required String userId,
+    required DateTime date,
+    required int count,
+  }) async {
+    final iso = HappitsDateUtils.toIsoDate(date);
+    _logs.removeWhere((l) => l.habitId == habitId && l.dateKey == iso);
+    if (count <= 0) return null;
+    final log = HabitLog(
+      id: 'log-$habitId-$iso',
+      habitId: habitId,
+      userId: userId,
+      completedOn: date,
+      count: count,
+    );
+    _logs.add(log);
+    return log;
+  }
+}
+
+void main() {
+  testWidgets('shows setup screen with mascot when Supabase keys are absent',
+      (tester) async {
+    final themeController = ThemeController();
+    await tester.pumpWidget(
+      HappitsApp(
+        isConfigured: false,
+        themeController: themeController,
+        useSystemFont: true,
+      ),
+    );
+
+    expect(find.text('Connect your Supabase project'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+  });
+
+  testWidgets('walks through Welcome, Sign In, Today check-off, and 4 tabs',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final authRepo = _FakeAuthRepository();
+    final habitRepo = _FakeHabitRepository();
+    final authController = AuthController(authRepo);
+    final habitController = HabitController(habitRepo);
+    final themeController = ThemeController();
+    addTearDown(() {
+      authController.dispose();
+      habitController.dispose();
+      themeController.dispose();
+      authRepo.dispose();
+    });
+
+    await tester.pumpWidget(
+      HappitsApp(
+        isConfigured: true,
+        authController: authController,
+        habitController: habitController,
+        themeController: themeController,
+        useSystemFont: true,
+      ),
+    );
+
+    // Step 1: Welcome screen with animated mascot
+    expect(find.text('One small habit\nat a time.'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+
+    await tester.tap(find.text('Get started'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Step 2: Credentials screen validation & sign in
+    expect(find.text('Welcome back'), findsOneWidget);
+    final signInBtn = find.widgetWithText(FilledButton, 'Sign in');
+    await tester.ensureVisible(signInBtn);
+    await tester.tap(signInBtn);
+    await tester.pump();
+    expect(find.text('Enter your email address.'), findsOneWidget);
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'mina@happits.app');
+    await tester.enterText(fields.at(1), 'secret123');
+    await tester.ensureVisible(signInBtn);
+    await tester.tap(signInBtn);
+    await tester.pumpAndSettle();
+
+    // Step 3: Today screen with Daily progress banner & habit check-off
+    expect(find.text('Hi, Mina.'), findsOneWidget);
+    expect(find.text('Daily progress'), findsOneWidget);
+    expect(find.text('0 of 1 done'), findsOneWidget);
+    expect(find.text('Morning stretch'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Complete Morning stretch'));
+    await tester.pumpAndSettle();
+    expect(find.text('All 1 done'), findsOneWidget);
+
+    // Step 4: Navigate across all 4 tabs
+    await tester.tap(find.text('Habits'));
+    await tester.pumpAndSettle();
+    expect(find.text('Active (1)'), findsOneWidget);
+
+    await tester.tap(find.text('Insights'));
+    await tester.pumpAndSettle();
+    expect(find.text('Completion rate'), findsOneWidget);
+    expect(find.text('Calendar'), findsOneWidget);
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('mina@happits.app'), findsOneWidget);
+  });
+
+  testWidgets('enters and exits interactive demo mode from welcome screen',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final authRepo = _FakeAuthRepository();
+    final habitRepo = _FakeHabitRepository();
+    final authController = AuthController(authRepo);
+    final habitController = HabitController(habitRepo);
+    final themeController = ThemeController();
+    addTearDown(() {
+      authController.dispose();
+      habitController.dispose();
+      themeController.dispose();
+      authRepo.dispose();
+    });
+
+    await tester.pumpWidget(
+      HappitsApp(
+        isConfigured: true,
+        authController: authController,
+        habitController: habitController,
+        themeController: themeController,
+        useSystemFont: true,
+      ),
+    );
+
+    final demoBtn = find.text('Try interactive demo');
+    await tester.ensureVisible(demoBtn);
+    await tester.tap(demoBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hi, Guest.'), findsOneWidget);
+    expect(find.text('2 of 5 done'), findsOneWidget);
+    expect(find.text('Drink water'), findsOneWidget);
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Exit demo & sign in'), findsOneWidget);
+
+    await tester.tap(find.text('Exit demo & sign in'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('One small habit\nat a time.'), findsOneWidget);
+  });
+}
