@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/services/habit_cache.dart';
+import '../core/services/home_widget_service.dart';
 import '../core/services/reminder_service.dart';
 import '../core/utils/date_utils.dart';
 import '../data/models/habit.dart';
@@ -70,21 +72,32 @@ class AuthController extends ChangeNotifier {
   AuthController(this._repo) : _user = _repo.currentUser {
     _sub = _repo.authStateChanges.listen((profile) {
       _user = profile;
+      if (profile == null) _needsPasswordReset = false;
       notifyListeners();
+    });
+    _recoverySub = _repo.passwordRecoveryEvents.listen((needsReset) {
+      if (needsReset) {
+        _needsPasswordReset = true;
+        _error = null;
+        notifyListeners();
+      }
     });
   }
 
   final AuthRepository _repo;
   StreamSubscription<UserProfile?>? _sub;
+  StreamSubscription<bool>? _recoverySub;
 
   UserProfile? _user;
   bool _busy = false;
+  bool _needsPasswordReset = false;
   String? _error;
   String? _infoMessage;
 
   UserProfile? get user => _user;
   bool get isSignedIn => _user != null;
   bool get isBusy => _busy;
+  bool get needsPasswordReset => _needsPasswordReset;
   String? get error => _error;
   String? get infoMessage => _infoMessage;
 
@@ -92,6 +105,13 @@ class AuthController extends ChangeNotifier {
     if (_error == null && _infoMessage == null) return;
     _error = null;
     _infoMessage = null;
+    notifyListeners();
+  }
+
+  void cancelPasswordRecovery() {
+    if (!_needsPasswordReset) return;
+    _needsPasswordReset = false;
+    _error = null;
     notifyListeners();
   }
 
@@ -167,6 +187,24 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  Future<bool> updatePassword(String newPassword) async {
+    _busy = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      await _repo.updatePassword(newPassword);
+      _needsPasswordReset = false;
+      return true;
+    } catch (e) {
+      _error = friendlyErrorMessage(e);
+      return false;
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
   Future<bool> updateDisplayName(String displayName) async {
     _busy = true;
     _error = null;
@@ -192,6 +230,7 @@ class AuthController extends ChangeNotifier {
     try {
       await _repo.signOut();
       _user = null;
+      _needsPasswordReset = false;
     } catch (e) {
       _error = friendlyErrorMessage(e);
     } finally {
@@ -203,6 +242,7 @@ class AuthController extends ChangeNotifier {
   @override
   void dispose() {
     _sub?.cancel();
+    _recoverySub?.cancel();
     super.dispose();
   }
 }
@@ -213,10 +253,16 @@ class HabitController extends ChangeNotifier {
   HabitController(
     this._repo, {
     ReminderService? reminders,
-  }) : _reminders = reminders ?? const NoopReminderService();
+    HabitCache? cache,
+    HomeWidgetService? homeWidget,
+  })  : _reminders = reminders ?? const NoopReminderService(),
+        _cache = cache ?? const NoopHabitCache(),
+        _homeWidget = homeWidget ?? const NoopHomeWidgetService();
 
   final HabitRepository _repo;
   final ReminderService _reminders;
+  final HabitCache _cache;
+  final HomeWidgetService _homeWidget;
 
   List<Habit> _habits = const [];
   List<HabitLog> _logs = const [];
@@ -224,6 +270,8 @@ class HabitController extends ChangeNotifier {
   TodayFilter _filter = TodayFilter.all;
   bool _loading = false;
   bool _loadedOnce = false;
+  bool _isOffline = false;
+  String? _activeUserId;
   String? _error;
 
   List<Habit> get allHabits => _habits;
@@ -236,8 +284,10 @@ class HabitController extends ChangeNotifier {
   TodayFilter get filter => _filter;
   bool get isLoading => _loading;
   bool get hasLoaded => _loadedOnce;
+  bool get isOffline => _isOffline;
   String? get error => _error;
   ReminderService get reminders => _reminders;
+  HomeWidgetService get homeWidget => _homeWidget;
 
   void selectDate(DateTime date) {
     final normalized = HappitsDateUtils.dateOnly(date);
@@ -252,18 +302,41 @@ class HabitController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void clear() {
+  void clear({String? userId}) {
+    final uid = userId ?? _activeUserId;
     _habits = const [];
     _logs = const [];
     _loadedOnce = false;
+    _isOffline = false;
     _error = null;
+    _activeUserId = null;
+    if (uid != null && uid.isNotEmpty) {
+      unawaited(_cache.clear(uid));
+    }
     unawaited(_reminders.cancelAll());
+    unawaited(_homeWidget.clearSummary());
     notifyListeners();
   }
 
-  Future<void> loadAll() async {
+  Future<void> loadAll({String? userId}) async {
+    final uid = userId ?? _activeUserId;
+    if (uid != null && uid.isNotEmpty) {
+      _activeUserId = uid;
+    }
+
     _loading = true;
     _error = null;
+
+    // Hydrate immediately from local cache for instant startup & offline resilience.
+    if (!_loadedOnce && _activeUserId != null) {
+      final cached = await _cache.load(_activeUserId!);
+      if (cached != null) {
+        _habits = cached.habits;
+        _logs = cached.logs;
+        _loadedOnce = true;
+        unawaited(_pushHomeWidgetUpdate());
+      }
+    }
     notifyListeners();
 
     try {
@@ -275,6 +348,14 @@ class HabitController extends ChangeNotifier {
       _habits = results[0] as List<Habit>;
       _logs = results[1] as List<HabitLog>;
       _loadedOnce = true;
+      _isOffline = false;
+
+      if (_activeUserId != null) {
+        unawaited(
+          _cache.save(userId: _activeUserId!, habits: _habits, logs: _logs),
+        );
+      }
+      unawaited(_pushHomeWidgetUpdate());
 
       for (final habit in _habits) {
         if (habit.reminderTime != null) {
@@ -282,7 +363,12 @@ class HabitController extends ChangeNotifier {
         }
       }
     } catch (e) {
-      _error = friendlyErrorMessage(e);
+      if (_loadedOnce) {
+        _isOffline = true;
+        _error = null;
+      } else {
+        _error = friendlyErrorMessage(e);
+      }
     } finally {
       _loading = false;
       notifyListeners();
@@ -346,6 +432,7 @@ class HabitController extends ChangeNotifier {
     required String userId,
     DateTime? date,
   }) async {
+    _activeUserId = userId;
     final targetDate = HappitsDateUtils.dateOnly(date ?? _selectedDate);
     final current = countFor(habit.id, targetDate);
     final next = current >= habit.targetCount ? 0 : current + 1;
@@ -395,6 +482,8 @@ class HabitController extends ChangeNotifier {
       if (saved != null) {
         _logs.add(saved);
       }
+      _isOffline = false;
+      unawaited(_persistAndPushWidget());
       notifyListeners();
       return null;
     } catch (e) {
@@ -405,10 +494,12 @@ class HabitController extends ChangeNotifier {
   }
 
   Future<String?> createHabit(HabitDraft draft, {required String userId}) async {
+    _activeUserId = userId;
     try {
       final created = await _repo.createHabit(draft, userId: userId);
       _habits = [..._habits, created];
       await _reminders.syncReminder(created);
+      unawaited(_persistAndPushWidget());
       notifyListeners();
       return null;
     } catch (e) {
@@ -421,6 +512,7 @@ class HabitController extends ChangeNotifier {
       final saved = await _repo.updateHabit(habit);
       _habits = _habits.map((h) => h.id == saved.id ? saved : h).toList();
       await _reminders.syncReminder(saved);
+      unawaited(_persistAndPushWidget());
       notifyListeners();
       return null;
     } catch (e) {
@@ -441,6 +533,7 @@ class HabitController extends ChangeNotifier {
     try {
       await _repo.deleteHabit(habitId);
       await _reminders.cancelReminder(habitId);
+      unawaited(_persistAndPushWidget());
       return null;
     } catch (e) {
       _habits = previousHabits;
@@ -448,5 +541,32 @@ class HabitController extends ChangeNotifier {
       notifyListeners();
       return friendlyErrorMessage(e);
     }
+  }
+
+  Future<void> _persistAndPushWidget() async {
+    if (_activeUserId != null) {
+      await _cache.save(userId: _activeUserId!, habits: _habits, logs: _logs);
+    }
+    await _pushHomeWidgetUpdate();
+  }
+
+  Future<void> _pushHomeWidgetUpdate() async {
+    final today = HappitsDateUtils.today();
+    final scheduled = scheduledHabitsFor(today);
+    final done = completedCountForDate(today);
+    final remaining = scheduled
+        .where((h) => !isCompletedOn(h, today))
+        .map((h) => h.title)
+        .take(3)
+        .toList(growable: false);
+
+    await _homeWidget.updateSummary(
+      WidgetProgressPayload(
+        completedCount: done,
+        totalCount: scheduled.length,
+        nextHabits: remaining,
+        dateLabel: HappitsDateUtils.formatHeaderDate(today),
+      ),
+    );
   }
 }

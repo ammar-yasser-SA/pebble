@@ -15,6 +15,7 @@ class SignUpOutcome {
 abstract class AuthRepository {
   UserProfile? get currentUser;
   Stream<UserProfile?> get authStateChanges;
+  Stream<bool> get passwordRecoveryEvents;
 
   Future<UserProfile> signIn({
     required String email,
@@ -28,12 +29,16 @@ abstract class AuthRepository {
   });
 
   Future<void> sendPasswordReset(String email);
+  Future<void> updatePassword(String newPassword);
   Future<UserProfile> updateDisplayName(String displayName);
   Future<void> signOut();
 }
 
 class SupabaseAuthRepository implements AuthRepository {
   SupabaseAuthRepository(this._client);
+
+  /// Registered in AndroidManifest.xml and Supabase Auth Redirect URLs.
+  static const String redirectUrl = 'happits://login-callback';
 
   final SupabaseClient _client;
 
@@ -53,6 +58,11 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Stream<UserProfile?> get authStateChanges =>
       _client.auth.onAuthStateChange.map((event) => _mapUser(event.session?.user));
+
+  @override
+  Stream<bool> get passwordRecoveryEvents => _client.auth.onAuthStateChange
+      .where((event) => event.event == AuthChangeEvent.passwordRecovery)
+      .map((_) => true);
 
   @override
   Future<UserProfile> signIn({
@@ -80,6 +90,7 @@ class SupabaseAuthRepository implements AuthRepository {
     final res = await _client.auth.signUp(
       email: email.trim(),
       password: password,
+      emailRedirectTo: redirectUrl,
       data: {'display_name': cleanedName},
     );
     final profile = _mapUser(res.user);
@@ -97,7 +108,15 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> sendPasswordReset(String email) async {
-    await _client.auth.resetPasswordForEmail(email.trim());
+    await _client.auth.resetPasswordForEmail(
+      email.trim(),
+      redirectTo: redirectUrl,
+    );
+  }
+
+  @override
+  Future<void> updatePassword(String newPassword) async {
+    await _client.auth.updateUser(UserAttributes(password: newPassword));
   }
 
   @override

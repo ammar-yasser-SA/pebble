@@ -92,7 +92,7 @@ class ProfileScreen extends StatelessWidget {
     );
 
     if (confirmed == true) {
-      habitController.clear();
+      habitController.clear(userId: authController.user?.id);
       await authController.signOut();
     }
   }

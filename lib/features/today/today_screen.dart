@@ -184,10 +184,16 @@ class _TodayScreenState extends State<TodayScreen> {
                         completionRatioFor: hc.completionRatioForDate,
                       ),
                       const SizedBox(height: 16),
+                      if (hc.isOffline) ...[
+                        _OfflineBanner(
+                          onRetry: () => hc.loadAll(userId: user?.id),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       if (hc.error != null) ...[
                         _ErrorRetryCard(
                           message: hc.error!,
-                          onRetry: hc.loadAll,
+                          onRetry: () => hc.loadAll(userId: user?.id),
                         ),
                         const SizedBox(height: 14),
                       ],
@@ -476,6 +482,42 @@ class _LoadingSkeletonList extends StatelessWidget {
           const SizedBox(height: 10),
         ],
       ],
+    );
+  }
+}
+
+class _OfflineBanner extends StatelessWidget {
+  const _OfflineBanner({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.happitsColors;
+    return BotanicalCard(
+      borderRadius: 16,
+      color: colors.surfaceMuted,
+      borderColor: colors.border,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_off_rounded, size: 18, color: colors.inkMuted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Offline — showing saved habits',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: colors.ink, fontWeight: FontWeight.w600),
+            ),
+          ),
+          TextButton(
+            onPressed: onRetry,
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/auth/setup_required_screen.dart';
+import 'features/auth/update_password_screen.dart';
 import 'features/shell/home_shell.dart';
 import 'state/app_controllers.dart';
 
@@ -36,6 +37,9 @@ class HappitsApp extends StatelessWidget {
           home = ListenableBuilder(
             listenable: authController!,
             builder: (context, _) {
+              if (authController!.needsPasswordReset) {
+                return UpdatePasswordScreen(authController: authController!);
+              }
               if (!authController!.isSignedIn) {
                 return AuthScreen(authController: authController!);
               }

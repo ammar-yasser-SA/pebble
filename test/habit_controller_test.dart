@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:happits/core/services/habit_cache.dart';
+import 'package:happits/core/services/home_widget_service.dart';
 import 'package:happits/core/services/reminder_service.dart';
 import 'package:happits/core/utils/date_utils.dart';
 import 'package:happits/data/models/habit.dart';
@@ -33,14 +35,65 @@ class _SpyReminderService implements ReminderService {
   }
 }
 
+class _MemoryHabitCache implements HabitCache {
+  final Map<String, CachedHabitSnapshot> store = {};
+
+  @override
+  Future<CachedHabitSnapshot?> load(String userId) async => store[userId];
+
+  @override
+  Future<void> save({
+    required String userId,
+    required List<Habit> habits,
+    required List<HabitLog> logs,
+  }) async {
+    store[userId] = CachedHabitSnapshot(
+      habits: List.of(habits),
+      logs: List.of(logs),
+      savedAt: DateTime.now(),
+    );
+  }
+
+  @override
+  Future<void> clear(String userId) async {
+    store.remove(userId);
+  }
+}
+
+class _SpyHomeWidgetService implements HomeWidgetService {
+  WidgetProgressPayload? lastPayload;
+  bool cleared = false;
+
+  @override
+  Future<void> updateSummary(WidgetProgressPayload payload) async {
+    lastPayload = payload;
+  }
+
+  @override
+  Future<void> clearSummary() async {
+    cleared = true;
+    lastPayload = null;
+  }
+
+  @override
+  Future<String?> consumeLaunchAction() async => null;
+}
+
 class _ControllableHabitRepository implements HabitRepository {
+  bool failNextFetch = false;
   bool failNextWrite = false;
   final List<Habit> habits = [];
   final List<HabitLog> logs = [];
   int _seq = 1;
 
   @override
-  Future<List<Habit>> fetchHabits() async => List.of(habits);
+  Future<List<Habit>> fetchHabits() async {
+    if (failNextFetch) {
+      failNextFetch = false;
+      throw Exception('Offline');
+    }
+    return List.of(habits);
+  }
 
   @override
   Future<List<HabitLog>> fetchLogsSince(DateTime sinceDate) async =>
@@ -113,11 +166,16 @@ class _ControllableHabitRepository implements HabitRepository {
 }
 
 void main() {
-  group('HabitController optimistic updates & reminders', () {
+  group('HabitController optimistic updates, offline cache & widget sync', () {
     test('rolls back optimistic check-off when repository write fails', () async {
       final repo = _ControllableHabitRepository();
       final reminders = _SpyReminderService();
-      final controller = HabitController(repo, reminders: reminders);
+      final widget = _SpyHomeWidgetService();
+      final controller = HabitController(
+        repo,
+        reminders: reminders,
+        homeWidget: widget,
+      );
       addTearDown(controller.dispose);
 
       await controller.createHabit(
@@ -138,7 +196,42 @@ void main() {
       expect(controller.countFor(habit.id, today), 1);
     });
 
-    test('syncs and cancels reminders across create, edit, delete, and clear',
+    test('hydrates cached habits when offline and wipes cache/widget on clear',
+        () async {
+      final repo = _ControllableHabitRepository();
+      final cache = _MemoryHabitCache();
+      final widget = _SpyHomeWidgetService();
+      final seededHabit = Habit(
+        id: 'h-cached',
+        userId: 'u1',
+        title: 'Read 20 min',
+        createdAt: DateTime(2026, 12, 1),
+      );
+      await cache.save(userId: 'u1', habits: [seededHabit], logs: const []);
+
+      repo.failNextFetch = true;
+      final controller = HabitController(
+        repo,
+        cache: cache,
+        homeWidget: widget,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadAll(userId: 'u1');
+
+      expect(controller.isOffline, isTrue);
+      expect(controller.error, isNull);
+      expect(controller.activeHabits.length, 1);
+      expect(controller.activeHabits.first.title, 'Read 20 min');
+      expect(widget.lastPayload?.totalCount, 1);
+
+      controller.clear(userId: 'u1');
+      await Future<void>.delayed(Duration.zero);
+      expect(cache.store.containsKey('u1'), isFalse);
+      expect(widget.cleared, isTrue);
+    });
+
+    test('syncs and cancels reminders across create, delete, and clear',
         () async {
       final repo = _ControllableHabitRepository();
       final reminders = _SpyReminderService();

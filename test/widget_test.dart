@@ -13,13 +13,25 @@ import 'package:happits/state/app_controllers.dart';
 
 class _FakeAuthRepository implements AuthRepository {
   final _controller = StreamController<UserProfile?>.broadcast();
+  final _recoveryController = StreamController<bool>.broadcast();
   UserProfile? _user;
+  String? lastUpdatedPassword;
 
   @override
   UserProfile? get currentUser => _user;
 
   @override
   Stream<UserProfile?> get authStateChanges => _controller.stream;
+
+  @override
+  Stream<bool> get passwordRecoveryEvents => _recoveryController.stream;
+
+  void triggerPasswordRecovery() => _recoveryController.add(true);
+
+  @override
+  Future<void> updatePassword(String newPassword) async {
+    lastUpdatedPassword = newPassword;
+  }
 
   @override
   Future<UserProfile> signIn({
@@ -62,7 +74,10 @@ class _FakeAuthRepository implements AuthRepository {
     _controller.add(null);
   }
 
-  void dispose() => _controller.close();
+  void dispose() {
+    _controller.close();
+    _recoveryController.close();
+  }
 }
 
 class _FakeHabitRepository implements HabitRepository {
@@ -280,5 +295,50 @@ void main() {
     await tester.pump();
 
     expect(find.text('Use at least 8 characters.'), findsOneWidget);
+  });
+
+  testWidgets('routes to UpdatePasswordScreen on password recovery deep link',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final authRepo = _FakeAuthRepository();
+    final habitRepo = _FakeHabitRepository();
+    final authController = AuthController(authRepo);
+    final habitController = HabitController(habitRepo);
+    final themeController = ThemeController();
+    addTearDown(() {
+      authController.dispose();
+      habitController.dispose();
+      themeController.dispose();
+      authRepo.dispose();
+    });
+
+    await tester.pumpWidget(
+      HappitsApp(
+        isConfigured: true,
+        authController: authController,
+        habitController: habitController,
+        themeController: themeController,
+        useSystemFont: true,
+      ),
+    );
+
+    authRepo.triggerPasswordRecovery();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Set a new password'), findsOneWidget);
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'NewPass123');
+    await tester.enterText(fields.at(1), 'NewPass123');
+    await tester.tap(find.widgetWithText(FilledButton, 'Update password'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(authRepo.lastUpdatedPassword, 'NewPass123');
+    expect(authController.needsPasswordReset, isFalse);
   });
 }

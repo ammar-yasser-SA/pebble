@@ -14,7 +14,9 @@
 ## Features
 
 - **Animated Mascot Onboarding & Auth** — Full-bleed welcome flow and credential screens powered by a compressed 14 fps looping WebP animation (`976 KB`, zero video-player plugin bloat) with reduced-motion fallback.
-- **Email Authentication & Per-User Sync** — Email/password sign-up, sign-in, and password reset powered by Supabase Auth with strict strong-password validation and automatic per-user email & profile syncing via Postgres triggers.
+- **Email Authentication & Deep-Link Recovery** — Email/password sign-up, sign-in, and deep-link password reset (`happits://login-callback`) powered by Supabase Auth with strong-password validation and automatic per-user email syncing via Postgres triggers.
+- **Offline Read Cache** — Scoped `SharedPreferences` snapshot cache keeps habits readable without connectivity, displays an inline offline banner with Retry, and wipes cleanly on sign-out.
+- **Native Android Home Screen Widget** — Custom Kotlin `AppWidgetProvider` synced via a lightweight `MethodChannel` (`com.happits.happits/widget`) showing today's progress bar, upcoming habits, and a `+` quick-add shortcut in both Light and Warm Obsidian Dark mode.
 - **Today & First-Run Habit Picker** — Interactive 7-day calendar strip, mascot daily progress banner, `Hide done` filter, single-tap and multi-count (`0 / 6 glasses`) check-offs with optimistic UI and automatic rollback on network failure.
 - **Insights & Calendar** — `Last 7 days` / `Last 30 days` pill switcher, vertical capsule completion chart, interactive monthly calendar with completion shading, and per-habit streak breakdown.
 - **Schedule-Aware Streaks** — Custom target days (Daily, Weekdays, or Mon–Sun) where scheduled rest days never break an active streak.
@@ -39,6 +41,8 @@ flowchart LR
   Ctrl --> Repo
   Repo --> Supa
   Ctrl --> Notif
+  Ctrl --> Cache["HabitCache (SharedPreferences)"]
+  Ctrl --> Widget["Native Kotlin AppWidget (MethodChannel)"]
 ```
 
 ### Database & Security (Supabase Postgres)
@@ -91,7 +95,8 @@ lib/
 
 1. Create a Supabase project.
 2. Run the SQL migrations in [`supabase/migrations/`](supabase/migrations/) in order — or restore the entire schema in one step using [`supabase/backup/happits_schema_backup.sql`](supabase/backup/happits_schema_backup.sql).
-3. Copy `.env.example.json` to `.env.json` (git-ignored) and fill in your credentials:
+3. In **Supabase Dashboard → Authentication → URL Configuration**, add `happits://login-callback` to **Redirect URLs** so email verification and password reset links reopen the app on Android.
+4. Copy `.env.example.json` to `.env.json` (git-ignored) and fill in your credentials:
 
 ```json
 {
@@ -111,9 +116,17 @@ flutter run --dart-define-from-file=.env.json
 
 ### 3. Build Release APK
 
+For Play Store / signed release builds, copy `android/key.properties.example` to `android/key.properties` (git-ignored) and point it at your `.jks` keystore. Without `key.properties`, Gradle falls back cleanly to debug signing for local testing.
+
 ```bash
 flutter build apk --release --dart-define-from-file=.env.json
 ```
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).
 
 ---
 

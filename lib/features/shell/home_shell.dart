@@ -54,10 +54,16 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final uid = widget.authController.user?.id;
       if (!widget.habitController.hasLoaded &&
           !widget.habitController.isLoading) {
-        widget.habitController.loadAll();
+        await widget.habitController.loadAll(userId: uid);
+      }
+      final action =
+          await widget.habitController.homeWidget.consumeLaunchAction();
+      if (action == 'new_habit' && mounted) {
+        await _openCreateHabit();
       }
     });
   }

@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/config/app_config.dart';
+import 'core/services/habit_cache.dart';
+import 'core/services/home_widget_service.dart';
 import 'core/services/reminder_service.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/habit_repository.dart';
@@ -30,11 +32,12 @@ Future<void> main() async {
   );
 
   final client = Supabase.instance.client;
-  final reminderService = LocalReminderService();
   final authController = AuthController(SupabaseAuthRepository(client));
   final habitController = HabitController(
     SupabaseHabitRepository(client),
-    reminders: reminderService,
+    reminders: LocalReminderService(),
+    cache: PrefsHabitCache(),
+    homeWidget: const MethodChannelHomeWidgetService(),
   );
 
   runApp(
