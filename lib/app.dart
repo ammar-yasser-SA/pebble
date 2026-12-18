@@ -7,6 +7,7 @@ import 'features/auth/setup_required_screen.dart';
 import 'features/auth/update_password_screen.dart';
 import 'features/shell/home_shell.dart';
 import 'shared/widgets/connectivity_banner.dart';
+import 'shared/widgets/pebble_artwork.dart';
 import 'state/app_controllers.dart';
 
 class HappitsApp extends StatelessWidget {
@@ -18,6 +19,7 @@ class HappitsApp extends StatelessWidget {
     this.connectivityController,
     required this.themeController,
     this.useSystemFont = false,
+    this.showLaunchSplash = false,
   });
 
   final bool isConfigured;
@@ -26,6 +28,7 @@ class HappitsApp extends StatelessWidget {
   final ConnectivityController? connectivityController;
   final ThemeController themeController;
   final bool useSystemFont;
+  final bool showLaunchSplash;
 
   @override
   Widget build(BuildContext context) {
@@ -66,10 +69,15 @@ class HappitsApp extends StatelessWidget {
           darkTheme: AppTheme.dark(useSystemFont: useSystemFont),
           themeMode: themeController.mode,
           builder: (context, child) {
-            final content = child ?? const SizedBox.shrink();
-            if (connectivityController == null) return content;
-            return GlobalConnectivityOverlay(
-              controller: connectivityController!,
+            Widget content = child ?? const SizedBox.shrink();
+            if (connectivityController != null) {
+              content = GlobalConnectivityOverlay(
+                controller: connectivityController!,
+                child: content,
+              );
+            }
+            return PebbleLaunchSplashOverlay(
+              enabled: showLaunchSplash,
               child: content,
             );
           },

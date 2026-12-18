@@ -23,6 +23,7 @@ Future<void> main() async {
       HappitsApp(
         isConfigured: false,
         themeController: themeController,
+        showLaunchSplash: true,
       ),
     );
     return;
@@ -64,6 +65,7 @@ Future<void> main() async {
       habitController: habitController,
       connectivityController: connectivityController,
       themeController: themeController,
+      showLaunchSplash: true,
     ),
   );
 }

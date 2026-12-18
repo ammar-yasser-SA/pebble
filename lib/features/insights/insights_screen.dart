@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/utils/date_utils.dart';
 import '../../shared/widgets/botanical_card.dart';
+import '../../shared/widgets/skeleton_box.dart';
 import '../../state/app_controllers.dart';
 
 enum _InsightsWindow { days7, days30 }
@@ -56,6 +57,29 @@ class _InsightsScreenState extends State<InsightsScreen> {
         final hc = widget.habitController;
         final active = hc.activeHabits;
         final today = HappitsDateUtils.today();
+
+        if (hc.isLoading && !hc.hasLoaded) {
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 128),
+            children: const [
+              SkeletonBox(width: 130, height: 32, radius: 10),
+              SizedBox(height: 16),
+              Row(
+                children: [
+                  SkeletonBox(width: 112, height: 38, radius: 19),
+                  SizedBox(width: 10),
+                  SkeletonBox(width: 118, height: 38, radius: 19),
+                ],
+              ),
+              SizedBox(height: 18),
+              SkeletonBox(height: 230, radius: 26),
+              SizedBox(height: 22),
+              SkeletonBox(width: 110, height: 24, radius: 8),
+              SizedBox(height: 12),
+              SkeletonBox(height: 270, radius: 26),
+            ],
+          );
+        }
 
         if (active.isEmpty) {
           return ListView(

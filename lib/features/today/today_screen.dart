@@ -4,6 +4,7 @@ import '../../core/theme/app_palette.dart';
 import '../../core/utils/date_utils.dart';
 import '../../data/models/habit.dart';
 import '../../shared/widgets/botanical_card.dart';
+import '../../shared/widgets/pebble_artwork.dart';
 import '../../shared/widgets/skeleton_box.dart';
 import '../../state/app_controllers.dart';
 import '../habits/habit_editor_sheet.dart';
@@ -358,7 +359,8 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 }
 
-/// Soft pastel daily progress banner featuring the heart-hugging Happits mascot.
+/// Soft Lavender Cloud daily progress banner featuring the interactive
+/// Zen Stacked Pebbles animation and shimmering progress bar.
 class _MascotProgressBanner extends StatelessWidget {
   const _MascotProgressBanner({
     required this.completed,
@@ -374,7 +376,6 @@ class _MascotProgressBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.happitsColors;
     final textTheme = Theme.of(context).textTheme;
-    final disableMotion = MediaQuery.disableAnimationsOf(context);
     final pct = (ratio * 100).round();
     final allDone = total > 0 && completed == total;
 
@@ -385,6 +386,7 @@ class _MascotProgressBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: bannerBg,
         borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: colors.border.withValues(alpha: 0.7)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -413,31 +415,15 @@ class _MascotProgressBanner extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    height: 8,
-                    width: double.infinity,
-                    color: Colors.white.withValues(
-                      alpha: Theme.of(context).brightness == Brightness.dark
-                          ? 0.16
-                          : 0.92,
-                    ),
-                    child: FractionallySizedBox(
-                      alignment: Alignment.centerLeft,
-                      widthFactor: ratio.clamp(0.0, 1.0),
-                      child: AnimatedContainer(
-                        duration: disableMotion
-                            ? Duration.zero
-                            : const Duration(milliseconds: 240),
-                        curve: Curves.easeOutCubic,
-                        decoration: BoxDecoration(
-                          color: accentColor,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                    ),
+                ShimmerProgressBar(
+                  ratio: ratio,
+                  color: accentColor,
+                  trackColor: Colors.white.withValues(
+                    alpha: Theme.of(context).brightness == Brightness.dark
+                        ? 0.16
+                        : 0.92,
                   ),
+                  height: 8,
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -452,15 +438,14 @@ class _MascotProgressBanner extends StatelessWidget {
             ),
           ),
           Positioned(
-            right: 8,
-            bottom: 0,
-            top: 6,
-            width: 112,
+            right: 10,
+            bottom: 4,
+            top: 4,
+            width: 108,
             child: IgnorePointer(
-              child: Image.asset(
-                'assets/images/mascot_banner.webp',
-                fit: BoxFit.contain,
-                alignment: Alignment.bottomCenter,
+              child: AnimatedPebbleProgressCairn(
+                ratio: ratio,
+                allDone: allDone,
               ),
             ),
           ),
@@ -477,10 +462,10 @@ class _LoadingSkeletonList extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const SkeletonBox(height: 124, radius: 26),
+        const SkeletonBox(height: 126, radius: 26),
         const SizedBox(height: 22),
         for (var i = 0; i < 4; i++) ...[
-          const SkeletonBox(height: 74, radius: 22),
+          const ShimmerHabitCard(),
           const SizedBox(height: 10),
         ],
       ],

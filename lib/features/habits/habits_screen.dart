@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_palette.dart';
 import '../../data/models/habit.dart';
 import '../../shared/widgets/botanical_card.dart';
+import '../../shared/widgets/skeleton_box.dart';
 import '../../state/app_controllers.dart';
 import 'habit_editor_sheet.dart';
 
@@ -127,7 +128,13 @@ class _HabitsScreenState extends State<HabitsScreen> {
                 onSelectionChanged: (set) => setState(() => _view = set.first),
               ),
               const SizedBox(height: 14),
-              if (shown.isEmpty)
+              if (widget.habitController.isLoading &&
+                  !widget.habitController.hasLoaded)
+                for (var i = 0; i < 4; i++) ...[
+                  const ShimmerHabitCard(),
+                  const SizedBox(height: 10),
+                ]
+              else if (shown.isEmpty)
                 BotanicalCard(
                   padding: const EdgeInsets.all(20),
                   child: Column(

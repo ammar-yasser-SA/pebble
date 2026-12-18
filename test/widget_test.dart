@@ -10,6 +10,7 @@ import 'package:happits/data/models/habit_log.dart';
 import 'package:happits/data/models/user_profile.dart';
 import 'package:happits/data/repositories/auth_repository.dart';
 import 'package:happits/data/repositories/habit_repository.dart';
+import 'package:happits/shared/widgets/pebble_artwork.dart';
 import 'package:happits/state/app_controllers.dart';
 
 class _FakeAuthRepository implements AuthRepository {
@@ -169,7 +170,7 @@ class _FakeHabitRepository implements HabitRepository {
 }
 
 void main() {
-  testWidgets('shows setup screen with mascot when Supabase keys are absent',
+  testWidgets('shows setup screen with animated Pebble cairn when Supabase keys are absent',
       (tester) async {
     final themeController = ThemeController();
     await tester.pumpWidget(
@@ -181,7 +182,27 @@ void main() {
     );
 
     expect(find.text('Connect your Supabase project'), findsOneWidget);
-    expect(find.byType(Image), findsOneWidget);
+    expect(find.byType(AnimatedPebbleCairn), findsOneWidget);
+  });
+
+  testWidgets('plays opening Pebble splash animation and transitions to app',
+      (tester) async {
+    final themeController = ThemeController();
+    await tester.pumpWidget(
+      HappitsApp(
+        isConfigured: false,
+        themeController: themeController,
+        useSystemFont: true,
+        showLaunchSplash: true,
+      ),
+    );
+
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.text('Small stones. Daily paths.'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.text('Small stones. Daily paths.'), findsNothing);
+    expect(find.text('Connect your Supabase project'), findsOneWidget);
   });
 
   testWidgets('email-only welcome, sign in, check-off, and 4 tabs (no demo)',
@@ -232,27 +253,32 @@ void main() {
     await tester.enterText(fields.at(1), 'Secure123');
     await tester.ensureVisible(signInBtn);
     await tester.tap(signInBtn);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
 
     expect(find.text('Hi, Mina.'), findsOneWidget);
     expect(find.text('Daily progress'), findsOneWidget);
     expect(find.text('0 of 1 done'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Complete Morning stretch'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('All 1 done'), findsOneWidget);
 
     await tester.tap(find.text('Habits'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Active (1)'), findsOneWidget);
 
     await tester.tap(find.text('Insights'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Completion rate'), findsOneWidget);
     expect(find.text('Calendar'), findsOneWidget);
 
     await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('mina@happits.app'), findsOneWidget);
   });
 
