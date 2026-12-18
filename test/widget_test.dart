@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:happits/app.dart';
+import 'package:happits/core/services/connectivity_service.dart';
 import 'package:happits/core/utils/date_utils.dart';
 import 'package:happits/data/models/habit.dart';
 import 'package:happits/data/models/habit_log.dart';
@@ -48,6 +49,8 @@ class _FakeAuthRepository implements AuthRepository {
     required String email,
     required String password,
     required String displayName,
+    String? pinSalt,
+    String? pinHash,
   }) async {
     _user = UserProfile(
       id: 'u1',
@@ -67,6 +70,15 @@ class _FakeAuthRepository implements AuthRepository {
     _controller.add(_user);
     return _user!;
   }
+
+  @override
+  Future<void> saveRemotePin({
+    required String pinSalt,
+    required String pinHash,
+  }) async {}
+
+  @override
+  Future<RemotePinData?> fetchRemotePin(String userId) async => null;
 
   @override
   Future<void> signOut() async {
@@ -201,7 +213,6 @@ void main() {
       ),
     );
 
-    // Welcome screen: Happits. wordmark, no Demo button
     expect(find.text('One small habit\nat a time.'), findsOneWidget);
     expect(find.text('Try interactive demo'), findsNothing);
 
@@ -209,7 +220,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    // Credentials validation & sign in
     expect(find.text('Welcome back'), findsOneWidget);
     final signInBtn = find.widgetWithText(FilledButton, 'Sign in');
     await tester.ensureVisible(signInBtn);
@@ -224,7 +234,6 @@ void main() {
     await tester.tap(signInBtn);
     await tester.pumpAndSettle();
 
-    // Today check-off
     expect(find.text('Hi, Mina.'), findsOneWidget);
     expect(find.text('Daily progress'), findsOneWidget);
     expect(find.text('0 of 1 done'), findsOneWidget);
@@ -233,7 +242,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('All 1 done'), findsOneWidget);
 
-    // Navigate across Habits, Insights, Profile
     await tester.tap(find.text('Habits'));
     await tester.pumpAndSettle();
     expect(find.text('Active (1)'), findsOneWidget);
@@ -248,7 +256,7 @@ void main() {
     expect(find.text('mina@happits.app'), findsOneWidget);
   });
 
-  testWidgets('enforces strong password rules on email sign-up',
+  testWidgets('enforces strong password and 4-digit PIN rules on sign-up',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -281,7 +289,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text('Create account'));
+    await tester.tap(find.text('Create'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
@@ -289,12 +297,67 @@ void main() {
     await tester.enterText(fields.at(0), 'Mina');
     await tester.enterText(fields.at(1), 'mina@happits.app');
     await tester.enterText(fields.at(2), 'weak');
+    await tester.enterText(fields.at(3), '12');
     final createBtn = find.widgetWithText(FilledButton, 'Create profile');
     await tester.ensureVisible(createBtn);
     await tester.tap(createBtn);
     await tester.pump();
 
     expect(find.text('Use at least 8 characters.'), findsOneWidget);
+    expect(find.text('Enter a 4-digit PIN.'), findsOneWidget);
+  });
+
+  testWidgets('shows animated global offline pill across screens when Wi-Fi drops',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final net = StaticConnectivityService(initialOnline: true);
+    final conn = ConnectivityController(net);
+    final authRepo = _FakeAuthRepository();
+    final habitRepo = _FakeHabitRepository();
+    final authController = AuthController(authRepo, connectivity: conn);
+    final habitController = HabitController(habitRepo, connectivity: conn);
+    final themeController = ThemeController();
+    addTearDown(() {
+      authController.dispose();
+      habitController.dispose();
+      themeController.dispose();
+      conn.dispose();
+      net.dispose();
+      authRepo.dispose();
+    });
+
+    await tester.pumpWidget(
+      HappitsApp(
+        isConfigured: true,
+        authController: authController,
+        habitController: habitController,
+        connectivityController: conn,
+        themeController: themeController,
+        useSystemFont: true,
+      ),
+    );
+
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('No Wi-Fi · Offline mode active'), findsNothing);
+
+    // Wi-Fi drops mid-session
+    net.setOnline(false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 320));
+    expect(find.text('No Wi-Fi · Offline mode active'), findsOneWidget);
+
+    // Wi-Fi returns
+    net.setOnline(true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 320));
+    expect(find.text('Back online · Everything synced'), findsOneWidget);
+
+    // Let auto-hide timer complete cleanly before test teardown
+    await tester.pump(const Duration(seconds: 3));
   });
 
   testWidgets('routes to UpdatePasswordScreen on password recovery deep link',

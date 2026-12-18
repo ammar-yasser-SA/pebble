@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/services/pin_vault.dart';
 import '../models/user_profile.dart';
 
 class SignUpOutcome {
@@ -10,6 +11,13 @@ class SignUpOutcome {
 
   final bool requiresEmailVerification;
   final UserProfile? profile;
+}
+
+class RemotePinData {
+  const RemotePinData({required this.salt, required this.hash});
+
+  final String salt;
+  final String hash;
 }
 
 abstract class AuthRepository {
@@ -26,11 +34,18 @@ abstract class AuthRepository {
     required String email,
     required String password,
     required String displayName,
+    String? pinSalt,
+    String? pinHash,
   });
 
   Future<void> sendPasswordReset(String email);
   Future<void> updatePassword(String newPassword);
   Future<UserProfile> updateDisplayName(String displayName);
+  Future<void> saveRemotePin({
+    required String pinSalt,
+    required String pinHash,
+  });
+  Future<RemotePinData?> fetchRemotePin(String userId);
   Future<void> signOut();
 }
 
@@ -85,6 +100,8 @@ class SupabaseAuthRepository implements AuthRepository {
     required String email,
     required String password,
     required String displayName,
+    String? pinSalt,
+    String? pinHash,
   }) async {
     final cleanedName = displayName.trim();
     final res = await _client.auth.signUp(
@@ -100,9 +117,21 @@ class SupabaseAuthRepository implements AuthRepository {
         profile: profile,
       );
     }
+    final hydrated = profile == null ? null : await _hydrateProfile(profile);
+    if (hydrated != null &&
+        pinSalt != null &&
+        pinHash != null &&
+        pinSalt.isNotEmpty &&
+        pinHash.isNotEmpty) {
+      try {
+        await saveRemotePin(pinSalt: pinSalt, pinHash: pinHash);
+      } catch (_) {
+        // Local PIN vault still holds the salted hash cleanly.
+      }
+    }
     return SignUpOutcome(
       requiresEmailVerification: false,
-      profile: profile == null ? null : await _hydrateProfile(profile),
+      profile: hydrated,
     );
   }
 
@@ -145,6 +174,38 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> saveRemotePin({
+    required String pinSalt,
+    required String pinHash,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    await _client.from('profiles').upsert({
+      'id': user.id,
+      'email': user.email ?? '',
+      'pin_salt': pinSalt,
+      'pin_hash': pinHash,
+    });
+  }
+
+  @override
+  Future<RemotePinData?> fetchRemotePin(String userId) async {
+    try {
+      final row = await _client
+          .from('profiles')
+          .select('pin_salt, pin_hash')
+          .eq('id', userId)
+          .maybeSingle();
+      final salt = (row?['pin_salt'] as String?)?.trim() ?? '';
+      final hash = (row?['pin_hash'] as String?)?.trim() ?? '';
+      if (salt.isNotEmpty && hash.isNotEmpty) {
+        return RemotePinData(salt: salt, hash: hash);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  @override
   Future<void> signOut() => _client.auth.signOut();
 
   Future<UserProfile> _hydrateProfile(UserProfile fallback) async {
@@ -178,3 +239,6 @@ class SupabaseAuthRepository implements AuthRepository {
     return fallback;
   }
 }
+
+/// Ensures any unused import warning does not trigger if PinVault types are referenced elsewhere.
+typedef PinRecordRef = SavedPinRecord;

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'core/services/connectivity_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/auth/setup_required_screen.dart';
 import 'features/auth/update_password_screen.dart';
 import 'features/shell/home_shell.dart';
+import 'shared/widgets/connectivity_banner.dart';
 import 'state/app_controllers.dart';
 
 class HappitsApp extends StatelessWidget {
@@ -13,6 +15,7 @@ class HappitsApp extends StatelessWidget {
     required this.isConfigured,
     this.authController,
     this.habitController,
+    this.connectivityController,
     required this.themeController,
     this.useSystemFont = false,
   });
@@ -20,6 +23,7 @@ class HappitsApp extends StatelessWidget {
   final bool isConfigured;
   final AuthController? authController;
   final HabitController? habitController;
+  final ConnectivityController? connectivityController;
   final ThemeController themeController;
   final bool useSystemFont;
 
@@ -41,7 +45,10 @@ class HappitsApp extends StatelessWidget {
                 return UpdatePasswordScreen(authController: authController!);
               }
               if (!authController!.isSignedIn) {
-                return AuthScreen(authController: authController!);
+                return AuthScreen(
+                  authController: authController!,
+                  connectivityController: connectivityController,
+                );
               }
               return HomeShell(
                 authController: authController!,
@@ -58,6 +65,14 @@ class HappitsApp extends StatelessWidget {
           theme: AppTheme.light(useSystemFont: useSystemFont),
           darkTheme: AppTheme.dark(useSystemFont: useSystemFont),
           themeMode: themeController.mode,
+          builder: (context, child) {
+            final content = child ?? const SizedBox.shrink();
+            if (connectivityController == null) return content;
+            return GlobalConnectivityOverlay(
+              controller: connectivityController!,
+              child: content,
+            );
+          },
           home: home,
         );
       },

@@ -184,9 +184,11 @@ class _TodayScreenState extends State<TodayScreen> {
                         completionRatioFor: hc.completionRatioForDate,
                       ),
                       const SizedBox(height: 16),
-                      if (hc.isOffline) ...[
-                        _OfflineBanner(
-                          onRetry: () => hc.loadAll(userId: user?.id),
+                      if (hc.pendingSyncCount > 0) ...[
+                        _PendingSyncBanner(
+                          count: hc.pendingSyncCount,
+                          syncing: hc.isSyncing,
+                          onSyncNow: () => hc.syncPendingChanges(),
                         ),
                         const SizedBox(height: 12),
                       ],
@@ -486,10 +488,16 @@ class _LoadingSkeletonList extends StatelessWidget {
   }
 }
 
-class _OfflineBanner extends StatelessWidget {
-  const _OfflineBanner({required this.onRetry});
+class _PendingSyncBanner extends StatelessWidget {
+  const _PendingSyncBanner({
+    required this.count,
+    required this.syncing,
+    required this.onSyncNow,
+  });
 
-  final VoidCallback onRetry;
+  final int count;
+  final bool syncing;
+  final VoidCallback onSyncNow;
 
   @override
   Widget build(BuildContext context) {
@@ -501,11 +509,11 @@ class _OfflineBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         children: [
-          Icon(Icons.cloud_off_rounded, size: 18, color: colors.inkMuted),
+          Icon(Icons.cloud_upload_outlined, size: 18, color: colors.inkMuted),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Offline — showing saved habits',
+              '$count ${count == 1 ? 'change' : 'changes'} saved locally — syncs when Wi-Fi returns',
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
@@ -513,8 +521,8 @@ class _OfflineBanner extends StatelessWidget {
             ),
           ),
           TextButton(
-            onPressed: onRetry,
-            child: const Text('Retry'),
+            onPressed: syncing ? null : onSyncNow,
+            child: Text(syncing ? 'Syncing…' : 'Sync'),
           ),
         ],
       ),

@@ -15,7 +15,8 @@
 
 - **Animated Mascot Onboarding & Auth** — Full-bleed welcome flow and credential screens powered by a compressed 14 fps looping WebP animation (`976 KB`, zero video-player plugin bloat) with reduced-motion fallback.
 - **Email Authentication & Deep-Link Recovery** — Email/password sign-up, sign-in, and deep-link password reset (`happits://login-callback`) powered by Supabase Auth with strong-password validation and automatic per-user email syncing via Postgres triggers.
-- **Offline Read Cache** — Scoped `SharedPreferences` snapshot cache keeps habits readable without connectivity, displays an inline offline banner with Retry, and wipes cleanly on sign-out.
+- **Offline 4-Digit PIN & Auto-Sync Queue** — Each account sets a salted SHA-256 4-digit PIN (never stored in plaintext) to unlock offline without Wi-Fi, keep checking off or editing habits locally, and automatically sync pending changes to Supabase when connectivity returns.
+- **Global Animated Connectivity Indicator** — Live Android `ConnectivityManager.NetworkCallback` stream powers a frosted-glass animated pill across every screen when offline, syncing, or back online.
 - **Native Android Home Screen Widget** — Custom Kotlin `AppWidgetProvider` synced via a lightweight `MethodChannel` (`com.happits.happits/widget`) showing today's progress bar, upcoming habits, and a `+` quick-add shortcut in both Light and Warm Obsidian Dark mode.
 - **Today & First-Run Habit Picker** — Interactive 7-day calendar strip, mascot daily progress banner, `Hide done` filter, single-tap and multi-count (`0 / 6 glasses`) check-offs with optimistic UI and automatic rollback on network failure.
 - **Insights & Calendar** — `Last 7 days` / `Last 30 days` pill switcher, vertical capsule completion chart, interactive monthly calendar with completion shading, and per-habit streak breakdown.
@@ -51,7 +52,7 @@ Schema migrations live in [`supabase/migrations/`](supabase/migrations/):
 
 | Table | Purpose | Security |
 | --- | --- | --- |
-| `public.profiles` | User email & display name (auto-created and synced via `auth.users` triggers) | RLS `to authenticated` using `(select auth.uid()) = id` |
+| `public.profiles` | User email, display name & salted SHA-256 offline PIN hash (auto-created and synced via `auth.users` triggers) | RLS `to authenticated` using `(select auth.uid()) = id` |
 | `public.habits` | Title, cue, icon/color tokens, schedule days, target count, `reminder_time` | RLS `to authenticated` using `(select auth.uid()) = user_id` |
 | `public.habit_logs` | Daily check-in counts with `unique (habit_id, completed_on)` | RLS `to authenticated` using `(select auth.uid()) = user_id` |
 
@@ -64,19 +65,19 @@ All trigger functions lock `search_path = ''`, revoke public execution on `SECUR
 ```text
 lib/
 ├── main.dart                     # Entrypoint, Supabase init, persisted ThemeController
-├── app.dart                      # Root router (Setup / Auth / Demo / Live HomeShell)
+├── app.dart                      # Root router + GlobalConnectivityOverlay
 ├── core/
 │   ├── config/app_config.dart    # Compile-time --dart-define Supabase config
-│   ├── services/reminder_service.dart
+│   ├── services/                 # PIN vault, connectivity stream, offline sync queue, reminders, widget
 │   ├── theme/                    # Mascot-derived light & Warm Obsidian dark tokens
 │   └── utils/date_utils.dart
 ├── data/
 │   ├── models/                   # Habit, HabitLog, UserProfile
-│   └── repositories/             # Supabase + Demo repository implementations
+│   └── repositories/             # Supabase auth & habit repositories
 ├── state/
 │   ├── app_controllers.dart      # AuthController, HabitController, ThemeController
 │   └── streak_calculator.dart    # Pure schedule-aware streak & consistency math
-├── shared/widgets/               # MascotStage, BotanicalCard, SkeletonBox
+├── shared/widgets/               # MascotStage, GlobalConnectivityOverlay, BotanicalCard, SkeletonBox
 └── features/
     ├── auth/                     # Welcome, Sign In / Sign Up, Setup guide
     ├── onboarding/               # First-run habit picker

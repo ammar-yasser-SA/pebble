@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../core/services/pin_vault.dart';
 import '../../core/theme/app_palette.dart';
 import '../../shared/widgets/botanical_card.dart';
 import '../../state/app_controllers.dart';
@@ -70,13 +72,114 @@ class ProfileScreen extends StatelessWidget {
     ctrl.dispose();
   }
 
+  Future<void> _configureOfflinePin(BuildContext context) async {
+    final pinCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          authController.currentUserHasLocalPin
+              ? 'Change 4-digit offline PIN'
+              : 'Set 4-digit offline PIN',
+        ),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Use this PIN to unlock your account and log habits when Wi-Fi is off.',
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: pinCtrl,
+                autofocus: true,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(4),
+                ],
+                decoration: const InputDecoration(
+                  labelText: '4-digit PIN',
+                  hintText: 'e.g. 2486',
+                ),
+                validator: (v) => PinCrypto.isValidPin(v ?? '')
+                    ? null
+                    : 'Enter exactly 4 digits.',
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: confirmCtrl,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(4),
+                ],
+                decoration: const InputDecoration(
+                  labelText: 'Confirm PIN',
+                ),
+                validator: (v) =>
+                    (v ?? '').trim() == pinCtrl.text.trim()
+                        ? null
+                        : 'PINs do not match.',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              if (!formKey.currentState!.validate()) return;
+              Navigator.of(ctx).pop(true);
+            },
+            child: const Text('Save PIN'),
+          ),
+        ],
+      ),
+    );
+
+    if (saved == true) {
+      final ok = await authController.setOfflinePin(pinCtrl.text);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              ok
+                  ? '4-digit offline PIN saved.'
+                  : (authController.error ?? 'Could not save PIN.'),
+            ),
+          ),
+        );
+      }
+    }
+    pinCtrl.dispose();
+    confirmCtrl.dispose();
+  }
+
   Future<void> _confirmSignOut(BuildContext context) async {
+    final hasPin = authController.currentUserHasLocalPin;
+    final pending = habitController.pendingSyncCount;
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Sign out?'),
-        content: const Text(
-          'Your habits stay safely synced in Supabase and will be waiting when you sign back in.',
+        content: Text(
+          pending > 0
+              ? 'You have $pending unsynced offline changes. They will stay safely cached on this device until you unlock and reconnect.'
+              : hasPin
+                  ? 'Your habits stay synced in Supabase, and you can still unlock offline on this device with your 4-digit PIN.'
+                  : 'Your habits stay safely synced in Supabase and will be waiting when you sign back in.',
         ),
         actions: [
           TextButton(
@@ -92,7 +195,10 @@ class ProfileScreen extends StatelessWidget {
     );
 
     if (confirmed == true) {
-      habitController.clear(userId: authController.user?.id);
+      habitController.clear(
+        userId: authController.user?.id,
+        preserveOfflineData: hasPin || pending > 0,
+      );
       await authController.signOut();
     }
   }
@@ -108,6 +214,8 @@ class ProfileScreen extends StatelessWidget {
       builder: (context, _) {
         final user = authController.user;
         final archived = habitController.archivedHabits;
+        final hasPin = authController.currentUserHasLocalPin;
+        final pending = habitController.pendingSyncCount;
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 128),
@@ -115,6 +223,7 @@ class ProfileScreen extends StatelessWidget {
             Text('Profile', style: textTheme.headlineMedium),
             const SizedBox(height: 16),
             BotanicalCard(
+              borderRadius: 22,
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
@@ -129,7 +238,7 @@ class ProfileScreen extends StatelessWidget {
                     child: Text(
                       (user?.greetingName ?? 'H').substring(0, 1).toUpperCase(),
                       style: textTheme.titleLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
+                        color: colors.sageInk,
                       ),
                     ),
                   ),
@@ -160,10 +269,55 @@ class ProfileScreen extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+            BotanicalCard(
+              borderRadius: 22,
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: hasPin ? colors.sageWash : colors.blossomWash,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(
+                      Icons.pin_outlined,
+                      size: 21,
+                      color: hasPin ? colors.sageInk : colors.blossomInk,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Offline 4-digit PIN', style: textTheme.titleSmall),
+                        const SizedBox(height: 2),
+                        Text(
+                          hasPin
+                              ? (pending > 0
+                                  ? 'Active · $pending pending sync'
+                                  : 'Active — unlock without Wi-Fi')
+                              : 'Set a PIN to log in offline',
+                          style: textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => _configureOfflinePin(context),
+                    child: Text(hasPin ? 'Change' : 'Set PIN'),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 20),
             Text('Appearance', style: textTheme.titleMedium),
             const SizedBox(height: 10),
             BotanicalCard(
+              borderRadius: 22,
               padding: const EdgeInsets.all(14),
               child: SegmentedButton<ThemeMode>(
                 showSelectedIcon: false,
@@ -198,6 +352,7 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: 10),
             if (archived.isEmpty)
               BotanicalCard(
+                borderRadius: 20,
                 padding: const EdgeInsets.all(16),
                 child: Text(
                   'No archived habits. Archiving pauses a habit while keeping its history.',
@@ -207,6 +362,7 @@ class ProfileScreen extends StatelessWidget {
             else
               for (final habit in archived) ...[
                 BotanicalCard(
+                  borderRadius: 20,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   child: Row(

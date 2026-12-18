@@ -9,6 +9,8 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   email text not null default '',
   display_name text not null default '',
+  pin_hash text,
+  pin_salt text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

@@ -1,0 +1,262 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:happits/core/services/connectivity_service.dart';
+import 'package:happits/core/services/habit_cache.dart';
+import 'package:happits/core/services/offline_sync_queue.dart';
+import 'package:happits/core/services/pin_vault.dart';
+import 'package:happits/core/utils/date_utils.dart';
+import 'package:happits/data/models/habit.dart';
+import 'package:happits/data/models/habit_log.dart';
+import 'package:happits/data/models/user_profile.dart';
+import 'package:happits/data/repositories/auth_repository.dart';
+import 'package:happits/data/repositories/habit_repository.dart';
+import 'package:happits/state/app_controllers.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class _OfflineAuthRepo implements AuthRepository {
+  @override
+  UserProfile? get currentUser => null;
+
+  @override
+  Stream<UserProfile?> get authStateChanges => const Stream.empty();
+
+  @override
+  Stream<bool> get passwordRecoveryEvents => const Stream.empty();
+
+  @override
+  Future<UserProfile> signIn({
+    required String email,
+    required String password,
+  }) async {
+    throw AuthRetryableFetchException(
+      message:
+          "ClientException with SocketException: Failed host lookup: 'example.supabase.co'",
+    );
+  }
+
+  @override
+  Future<SignUpOutcome> signUp({
+    required String email,
+    required String password,
+    required String displayName,
+    String? pinSalt,
+    String? pinHash,
+  }) async {
+    throw const SocketException('Offline');
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {}
+
+  @override
+  Future<void> updatePassword(String newPassword) async {}
+
+  @override
+  Future<UserProfile> updateDisplayName(String displayName) async =>
+      UserProfile(id: 'u1', email: 'a@b.com', displayName: displayName);
+
+  @override
+  Future<void> saveRemotePin({
+    required String pinSalt,
+    required String pinHash,
+  }) async {}
+
+  @override
+  Future<RemotePinData?> fetchRemotePin(String userId) async => null;
+
+  @override
+  Future<void> signOut() async {}
+}
+
+class _SyncTestHabitRepo implements HabitRepository {
+  final List<Habit> remoteHabits = [];
+  final List<HabitLog> remoteLogs = [];
+  int _nextId = 100;
+
+  @override
+  Future<List<Habit>> fetchHabits() async => List.of(remoteHabits);
+
+  @override
+  Future<List<HabitLog>> fetchLogsSince(DateTime sinceDate) async =>
+      List.of(remoteLogs);
+
+  @override
+  Future<Habit> createHabit(HabitDraft draft, {required String userId}) async {
+    final created = Habit(
+      id: 'srv-${_nextId++}',
+      userId: userId,
+      title: draft.title,
+      description: draft.description,
+      iconKey: draft.iconKey,
+      colorKey: draft.colorKey,
+      frequency: draft.frequency,
+      targetDays: draft.targetDays,
+      targetCount: draft.targetCount,
+      reminderTime: draft.reminderTime,
+      createdAt: DateTime(2026, 12, 18),
+    );
+    remoteHabits.add(created);
+    return created;
+  }
+
+  @override
+  Future<Habit> updateHabit(Habit habit) async {
+    final i = remoteHabits.indexWhere((h) => h.id == habit.id);
+    if (i >= 0) remoteHabits[i] = habit;
+    return habit;
+  }
+
+  @override
+  Future<void> deleteHabit(String habitId) async {
+    remoteHabits.removeWhere((h) => h.id == habitId);
+  }
+
+  @override
+  Future<HabitLog?> setLogCount({
+    required String habitId,
+    required String userId,
+    required DateTime date,
+    required int count,
+  }) async {
+    final iso = HappitsDateUtils.toIsoDate(date);
+    remoteLogs.removeWhere((l) => l.habitId == habitId && l.dateKey == iso);
+    if (count <= 0) return null;
+    final log = HabitLog(
+      id: 'srv-log-$habitId-$iso',
+      habitId: habitId,
+      userId: userId,
+      completedOn: date,
+      count: count,
+    );
+    remoteLogs.add(log);
+    return log;
+  }
+}
+
+void main() {
+  group('PinCrypto & friendly network errors', () {
+    test('hashes and verifies 4-digit PINs with unique per-user salts', () {
+      final salt1 = PinCrypto.generateSalt();
+      final salt2 = PinCrypto.generateSalt();
+      expect(salt1, isNot(equals(salt2)));
+
+      final hash1 = PinCrypto.hashPin('2486', salt1);
+      final hash2 = PinCrypto.hashPin('2486', salt2);
+      expect(hash1, isNot(equals(hash2)));
+
+      expect(
+        PinCrypto.verifyPin(pin: '2486', salt: salt1, expectedHash: hash1),
+        isTrue,
+      );
+      expect(
+        PinCrypto.verifyPin(pin: '9999', salt: salt1, expectedHash: hash1),
+        isFalse,
+      );
+      expect(PinCrypto.isValidPin('123'), isFalse);
+      expect(PinCrypto.isValidPin('12ab'), isFalse);
+      expect(PinCrypto.isValidPin('0042'), isTrue);
+    });
+
+    test('never leaks raw Supabase hostnames on offline AuthException', () {
+      final err = AuthRetryableFetchException(
+        message:
+            "ClientException with SocketException: Failed host lookup: 'secretref.supabase.co' (errno = 7)",
+      );
+      final msg = friendlyErrorMessage(err);
+      expect(msg.contains('supabase.co'), isFalse);
+      expect(msg.contains('SocketException'), isFalse);
+      expect(msg.toLowerCase(), contains('pin'));
+    });
+  });
+
+  group('Offline PIN unlock & sync queue replay', () {
+    test('unlocks saved account offline via 4-digit PIN and rejects wrong PIN',
+        () async {
+      final vault = MemoryPinVault();
+      final salt = PinCrypto.generateSalt();
+      await vault.saveRecord(
+        SavedPinRecord(
+          userId: 'u-offline',
+          email: 'ammar@happits.app',
+          displayName: 'Ammar',
+          pinSalt: salt,
+          pinHash: PinCrypto.hashPin('4321', salt),
+        ),
+      );
+
+      final auth = AuthController(_OfflineAuthRepo(), pinVault: vault);
+      addTearDown(auth.dispose);
+
+      expect(
+        await auth.unlockWithPin(email: 'ammar@happits.app', pin: '0000'),
+        isFalse,
+      );
+      expect(auth.isSignedIn, isFalse);
+
+      expect(
+        await auth.unlockWithPin(email: 'ammar@happits.app', pin: '4321'),
+        isTrue,
+      );
+      expect(auth.isSignedIn, isTrue);
+      expect(auth.user?.displayName, 'Ammar');
+    });
+
+    test('queues offline habit creation + check-off and syncs with ID remap when Wi-Fi returns',
+        () async {
+      final net = StaticConnectivityService(initialOnline: false);
+      final repo = _SyncTestHabitRepo();
+      final queue = MemoryOfflineSyncQueue();
+      late final HabitController hc;
+      final conn = ConnectivityController(
+        net,
+        onReconnected: () => hc.syncPendingChanges(),
+      );
+      hc = HabitController(
+        repo,
+        cache: const NoopHabitCache(),
+        syncQueue: queue,
+        connectivity: conn,
+      );
+      addTearDown(() {
+        hc.dispose();
+        conn.dispose();
+        net.dispose();
+      });
+
+      // Wait for initial offline status check
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(conn.isOnline, isFalse);
+
+      // Create habit and check it off while offline
+      final today = HappitsDateUtils.today();
+      expect(
+        await hc.createHabit(
+          const HabitDraft(title: 'Evening walk'),
+          userId: 'u1',
+        ),
+        isNull,
+      );
+      expect(hc.activeHabits.length, 1);
+      final localHabit = hc.activeHabits.first;
+      expect(localHabit.id.startsWith('local-'), isTrue);
+
+      expect(await hc.stepHabit(localHabit, userId: 'u1', date: today), isNull);
+      expect(hc.isCompletedOn(localHabit, today), isTrue);
+      expect(hc.pendingSyncCount, 2);
+      expect(repo.remoteHabits, isEmpty);
+
+      // Wi-Fi returns -> auto-sync replays create + check-off with remapped server ID!
+      net.setOnline(true);
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      expect(hc.pendingSyncCount, 0);
+      expect(repo.remoteHabits.length, 1);
+      expect(repo.remoteHabits.first.title, 'Evening walk');
+      expect(repo.remoteLogs.length, 1);
+      expect(repo.remoteLogs.first.habitId, repo.remoteHabits.first.id);
+      expect(repo.remoteLogs.first.count, 1);
+    });
+  });
+}

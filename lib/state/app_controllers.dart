@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/services/connectivity_service.dart';
 import '../core/services/habit_cache.dart';
 import '../core/services/home_widget_service.dart';
+import '../core/services/offline_sync_queue.dart';
+import '../core/services/pin_vault.dart';
 import '../core/services/reminder_service.dart';
 import '../core/utils/date_utils.dart';
 import '../data/models/habit.dart';
@@ -15,7 +19,28 @@ import '../data/repositories/auth_repository.dart';
 import '../data/repositories/habit_repository.dart';
 import 'streak_calculator.dart';
 
+bool isNetworkError(Object error) {
+  if (error is SocketException ||
+      error is HandshakeException ||
+      error is TimeoutException ||
+      error is AuthRetryableFetchException) {
+    return true;
+  }
+  final msg = error.toString().toLowerCase();
+  return msg.contains('socketexception') ||
+      msg.contains('failed host lookup') ||
+      msg.contains('clientexception') ||
+      msg.contains('network is unreachable') ||
+      msg.contains('connection refused') ||
+      msg.contains('connection closed') ||
+      msg.contains('no address associated with hostname') ||
+      msg.contains('timed out');
+}
+
 String friendlyErrorMessage(Object error) {
+  if (isNetworkError(error)) {
+    return 'No internet connection. Turn on Wi-Fi, or unlock your saved account with your 4-digit PIN.';
+  }
   if (error is AuthException) {
     final msg = error.message.trim();
     if (msg.toLowerCase().contains('invalid login credentials')) {
@@ -69,10 +94,21 @@ class ThemeController extends ChangeNotifier {
 }
 
 class AuthController extends ChangeNotifier {
-  AuthController(this._repo) : _user = _repo.currentUser {
+  AuthController(
+    this._repo, {
+    PinVault? pinVault,
+    ConnectivityController? connectivity,
+  })  : _pinVault = pinVault ?? MemoryPinVault(),
+        _connectivity = connectivity,
+        _user = _repo.currentUser {
     _sub = _repo.authStateChanges.listen((profile) {
-      _user = profile;
-      if (profile == null) _needsPasswordReset = false;
+      if (profile != null) {
+        _user = profile;
+        _isOfflineSession = false;
+      } else if (!_isOfflineSession) {
+        _user = null;
+        _needsPasswordReset = false;
+      }
       notifyListeners();
     });
     _recoverySub = _repo.passwordRecoveryEvents.listen((needsReset) {
@@ -82,15 +118,20 @@ class AuthController extends ChangeNotifier {
         notifyListeners();
       }
     });
+    unawaited(refreshSavedPinAccounts());
   }
 
   final AuthRepository _repo;
+  final PinVault _pinVault;
+  final ConnectivityController? _connectivity;
   StreamSubscription<UserProfile?>? _sub;
   StreamSubscription<bool>? _recoverySub;
 
   UserProfile? _user;
   bool _busy = false;
   bool _needsPasswordReset = false;
+  bool _isOfflineSession = false;
+  List<SavedPinRecord> _savedPinAccounts = const [];
   String? _error;
   String? _infoMessage;
 
@@ -98,8 +139,22 @@ class AuthController extends ChangeNotifier {
   bool get isSignedIn => _user != null;
   bool get isBusy => _busy;
   bool get needsPasswordReset => _needsPasswordReset;
+  bool get isOfflineSession => _isOfflineSession;
+  List<SavedPinRecord> get savedPinAccounts => _savedPinAccounts;
+  bool get hasSavedPinAccounts => _savedPinAccounts.isNotEmpty;
   String? get error => _error;
   String? get infoMessage => _infoMessage;
+
+  bool get currentUserHasLocalPin {
+    final email = _user?.email.trim().toLowerCase();
+    if (email == null || email.isEmpty) return false;
+    return _savedPinAccounts.any((r) => r.email.toLowerCase() == email);
+  }
+
+  Future<void> refreshSavedPinAccounts() async {
+    _savedPinAccounts = await _pinVault.listSavedAccounts();
+    notifyListeners();
+  }
 
   void clearMessages() {
     if (_error == null && _infoMessage == null) return;
@@ -125,9 +180,45 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _user = await _repo.signIn(email: email, password: password);
+      final profile = await _repo.signIn(email: email, password: password);
+      _user = profile;
+      _isOfflineSession = false;
+
+      // Sync PIN hash between Supabase and local vault so offline unlock works seamlessly.
+      final localPin = await _pinVault.findByEmail(profile.email);
+      final remotePin = await _repo.fetchRemotePin(profile.id);
+      if (remotePin != null) {
+        await _pinVault.saveRecord(
+          SavedPinRecord(
+            userId: profile.id,
+            email: profile.email,
+            displayName: profile.displayName,
+            pinSalt: remotePin.salt,
+            pinHash: remotePin.hash,
+          ),
+        );
+      } else if (localPin != null) {
+        // User set PIN during signup before email confirmation -> push hash to Supabase now.
+        await _pinVault.saveRecord(
+          SavedPinRecord(
+            userId: profile.id,
+            email: profile.email,
+            displayName: profile.displayName,
+            pinSalt: localPin.pinSalt,
+            pinHash: localPin.pinHash,
+          ),
+        );
+        try {
+          await _repo.saveRemotePin(
+            pinSalt: localPin.pinSalt,
+            pinHash: localPin.pinHash,
+          );
+        } catch (_) {}
+      }
+      await refreshSavedPinAccounts();
       return true;
     } catch (e) {
+      if (isNetworkError(e)) _connectivity?.markOfflineFromError();
       _error = friendlyErrorMessage(e);
       return false;
     } finally {
@@ -140,6 +231,7 @@ class AuthController extends ChangeNotifier {
     required String email,
     required String password,
     required String displayName,
+    required String pin,
   }) async {
     _busy = true;
     _error = null;
@@ -147,21 +239,122 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
 
     try {
+      final salt = PinCrypto.generateSalt();
+      final hash = PinCrypto.hashPin(pin, salt);
+
       final outcome = await _repo.signUp(
         email: email,
         password: password,
         displayName: displayName,
+        pinSalt: salt,
+        pinHash: hash,
       );
+
+      final normalizedEmail = email.trim();
+      final uid = outcome.profile?.id ?? '';
+      if (uid.isNotEmpty) {
+        await _pinVault.saveRecord(
+          SavedPinRecord(
+            userId: uid,
+            email: normalizedEmail,
+            displayName: displayName.trim(),
+            pinSalt: salt,
+            pinHash: hash,
+          ),
+        );
+        await refreshSavedPinAccounts();
+      }
+
       if (outcome.requiresEmailVerification) {
         _infoMessage =
-            'Account created. Check your inbox to verify your email, then sign in.';
+            'Account created with your offline PIN. Verify your email, then sign in once online to enable offline sync.';
       } else {
         _user = outcome.profile;
+        _isOfflineSession = false;
       }
       return true;
     } catch (e) {
+      if (isNetworkError(e)) _connectivity?.markOfflineFromError();
       _error = friendlyErrorMessage(e);
       return false;
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Unlocks a previously signed-in account on this device using its 4-digit PIN (works offline).
+  Future<bool> unlockWithPin({
+    required String email,
+    required String pin,
+  }) async {
+    _busy = true;
+    _error = null;
+    _infoMessage = null;
+    notifyListeners();
+
+    try {
+      final record = await _pinVault.findByEmail(email);
+      if (record == null || record.userId.isEmpty) {
+        _error =
+            'No offline PIN found for that email on this device. Sign in online once first.';
+        return false;
+      }
+
+      final valid = PinCrypto.verifyPin(
+        pin: pin,
+        salt: record.pinSalt,
+        expectedHash: record.pinHash,
+      );
+      if (!valid) {
+        _error = 'Incorrect 4-digit PIN. Please try again.';
+        return false;
+      }
+
+      _user = record.toUserProfile();
+      _isOfflineSession = _repo.currentUser == null;
+      return true;
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Lets any signed-in user create or update their 4-digit offline PIN from Profile.
+  Future<bool> setOfflinePin(String pin) async {
+    final current = _user;
+    if (current == null) return false;
+    if (!PinCrypto.isValidPin(pin)) {
+      _error = 'Enter a 4-digit numeric PIN.';
+      notifyListeners();
+      return false;
+    }
+
+    _busy = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final salt = PinCrypto.generateSalt();
+      final hash = PinCrypto.hashPin(pin, salt);
+
+      await _pinVault.saveRecord(
+        SavedPinRecord(
+          userId: current.id,
+          email: current.email,
+          displayName: current.displayName,
+          pinSalt: salt,
+          pinHash: hash,
+        ),
+      );
+      await refreshSavedPinAccounts();
+
+      try {
+        await _repo.saveRemotePin(pinSalt: salt, pinHash: hash);
+      } catch (_) {
+        // Kept safely in local vault; will also sync next sign-in.
+      }
+      return true;
     } finally {
       _busy = false;
       notifyListeners();
@@ -179,6 +372,7 @@ class AuthController extends ChangeNotifier {
       _infoMessage = 'Password reset link sent to ${email.trim()}.';
       return true;
     } catch (e) {
+      if (isNetworkError(e)) _connectivity?.markOfflineFromError();
       _error = friendlyErrorMessage(e);
       return false;
     } finally {
@@ -197,6 +391,7 @@ class AuthController extends ChangeNotifier {
       _needsPasswordReset = false;
       return true;
     } catch (e) {
+      if (isNetworkError(e)) _connectivity?.markOfflineFromError();
       _error = friendlyErrorMessage(e);
       return false;
     } finally {
@@ -212,8 +407,22 @@ class AuthController extends ChangeNotifier {
 
     try {
       _user = await _repo.updateDisplayName(displayName);
+      final existingPin = await _pinVault.findByEmail(_user!.email);
+      if (existingPin != null) {
+        await _pinVault.saveRecord(
+          SavedPinRecord(
+            userId: existingPin.userId,
+            email: existingPin.email,
+            displayName: _user!.displayName,
+            pinSalt: existingPin.pinSalt,
+            pinHash: existingPin.pinHash,
+          ),
+        );
+        await refreshSavedPinAccounts();
+      }
       return true;
     } catch (e) {
+      if (isNetworkError(e)) _connectivity?.markOfflineFromError();
       _error = friendlyErrorMessage(e);
       return false;
     } finally {
@@ -228,11 +437,14 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _repo.signOut();
+      try {
+        await _repo.signOut();
+      } catch (_) {
+        // Allow locking out locally even when offline.
+      }
       _user = null;
+      _isOfflineSession = false;
       _needsPasswordReset = false;
-    } catch (e) {
-      _error = friendlyErrorMessage(e);
     } finally {
       _busy = false;
       notifyListeners();
@@ -255,14 +467,20 @@ class HabitController extends ChangeNotifier {
     ReminderService? reminders,
     HabitCache? cache,
     HomeWidgetService? homeWidget,
+    OfflineSyncQueue? syncQueue,
+    ConnectivityController? connectivity,
   })  : _reminders = reminders ?? const NoopReminderService(),
         _cache = cache ?? const NoopHabitCache(),
-        _homeWidget = homeWidget ?? const NoopHomeWidgetService();
+        _homeWidget = homeWidget ?? const NoopHomeWidgetService(),
+        _syncQueue = syncQueue ?? MemoryOfflineSyncQueue(),
+        _connectivity = connectivity;
 
   final HabitRepository _repo;
   final ReminderService _reminders;
   final HabitCache _cache;
   final HomeWidgetService _homeWidget;
+  final OfflineSyncQueue _syncQueue;
+  final ConnectivityController? _connectivity;
 
   List<Habit> _habits = const [];
   List<HabitLog> _logs = const [];
@@ -271,6 +489,8 @@ class HabitController extends ChangeNotifier {
   bool _loading = false;
   bool _loadedOnce = false;
   bool _isOffline = false;
+  bool _syncing = false;
+  int _pendingSyncCount = 0;
   String? _activeUserId;
   String? _error;
 
@@ -285,6 +505,8 @@ class HabitController extends ChangeNotifier {
   bool get isLoading => _loading;
   bool get hasLoaded => _loadedOnce;
   bool get isOffline => _isOffline;
+  bool get isSyncing => _syncing;
+  int get pendingSyncCount => _pendingSyncCount;
   String? get error => _error;
   ReminderService get reminders => _reminders;
   HomeWidgetService get homeWidget => _homeWidget;
@@ -302,20 +524,35 @@ class HabitController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void clear({String? userId}) {
+  /// Resets in-memory state when locking/signing out.
+  /// Keeps local cache & pending queue intact when [preserveOfflineData] is true so offline PIN unlock can resume.
+  void clear({String? userId, bool preserveOfflineData = false}) {
     final uid = userId ?? _activeUserId;
     _habits = const [];
     _logs = const [];
     _loadedOnce = false;
     _isOffline = false;
+    _pendingSyncCount = 0;
     _error = null;
     _activeUserId = null;
-    if (uid != null && uid.isNotEmpty) {
+    _connectivity?.setPendingCount(0);
+    if (!preserveOfflineData && uid != null && uid.isNotEmpty) {
       unawaited(_cache.clear(uid));
+      unawaited(_syncQueue.clear(uid));
     }
     unawaited(_reminders.cancelAll());
     unawaited(_homeWidget.clearSummary());
     notifyListeners();
+  }
+
+  Future<void> _refreshPendingCount() async {
+    final uid = _activeUserId;
+    if (uid == null) {
+      _pendingSyncCount = 0;
+    } else {
+      _pendingSyncCount = (await _syncQueue.load(uid)).length;
+    }
+    _connectivity?.setPendingCount(_pendingSyncCount);
   }
 
   Future<void> loadAll({String? userId}) async {
@@ -327,7 +564,6 @@ class HabitController extends ChangeNotifier {
     _loading = true;
     _error = null;
 
-    // Hydrate immediately from local cache for instant startup & offline resilience.
     if (!_loadedOnce && _activeUserId != null) {
       final cached = await _cache.load(_activeUserId!);
       if (cached != null) {
@@ -336,10 +572,24 @@ class HabitController extends ChangeNotifier {
         _loadedOnce = true;
         unawaited(_pushHomeWidgetUpdate());
       }
+      await _refreshPendingCount();
     }
     notifyListeners();
 
+    if (_connectivity != null && !_connectivity.isOnline) {
+      _isOffline = true;
+      _loadedOnce = true;
+      _loading = false;
+      notifyListeners();
+      return;
+    }
+
     try {
+      // Flush any offline edits before fetching latest remote snapshot.
+      if (_pendingSyncCount > 0) {
+        await syncPendingChanges(refreshAfter: false);
+      }
+
       final since = HappitsDateUtils.today().subtract(const Duration(days: 120));
       final results = await Future.wait([
         _repo.fetchHabits(),
@@ -363,7 +613,12 @@ class HabitController extends ChangeNotifier {
         }
       }
     } catch (e) {
-      if (_loadedOnce) {
+      if (isNetworkError(e)) {
+        _connectivity?.markOfflineFromError();
+        _isOffline = true;
+        _loadedOnce = true;
+        _error = null;
+      } else if (_loadedOnce) {
         _isOffline = true;
         _error = null;
       } else {
@@ -373,6 +628,111 @@ class HabitController extends ChangeNotifier {
       _loading = false;
       notifyListeners();
     }
+  }
+
+  /// Replays every queued offline mutation to Supabase once Wi-Fi returns.
+  /// Returns the number of synced operations.
+  Future<int> syncPendingChanges({bool refreshAfter = true}) async {
+    final uid = _activeUserId;
+    if (uid == null || _syncing) return 0;
+    final ops = await _syncQueue.load(uid);
+    if (ops.isEmpty) {
+      _isOffline = false;
+      if (refreshAfter) await loadAll(userId: uid);
+      return 0;
+    }
+
+    _syncing = true;
+    notifyListeners();
+
+    final remaining = <PendingSyncOp>[];
+    final idRemap = <String, String>{};
+    var syncedCount = 0;
+
+    for (var i = 0; i < ops.length; i++) {
+      final op = ops[i];
+      try {
+        switch (op.type) {
+          case SyncOpType.createHabit:
+            final localId = op.payload['local_id'] as String? ?? '';
+            final draft = HabitDraft(
+              title: op.payload['title'] as String? ?? '',
+              description: op.payload['description'] as String? ?? '',
+              iconKey: op.payload['icon_key'] as String? ?? 'spa',
+              colorKey: op.payload['color_key'] as String? ?? 'sage',
+              frequency: HabitFrequency.fromValue(
+                op.payload['frequency_type'] as String?,
+              ),
+              targetDays: (op.payload['target_days'] as List<dynamic>? ??
+                      const [1, 2, 3, 4, 5, 6, 7])
+                  .map((e) => (e as num).toInt())
+                  .toList(),
+              targetCount: (op.payload['target_count'] as num?)?.toInt() ?? 1,
+              reminderTime: op.payload['reminder_time'] as String?,
+            );
+            final created = await _repo.createHabit(draft, userId: uid);
+            if (localId.isNotEmpty) {
+              idRemap[localId] = created.id;
+            }
+            syncedCount++;
+          case SyncOpType.updateHabit:
+            final rawId = op.payload['id'] as String? ?? '';
+            final resolvedId = idRemap[rawId] ?? rawId;
+            final habit = Habit.fromJson({
+              ...op.payload,
+              'id': resolvedId,
+              'user_id': uid,
+            });
+            await _repo.updateHabit(habit);
+            syncedCount++;
+          case SyncOpType.deleteHabit:
+            final rawId = op.payload['habit_id'] as String? ?? '';
+            final resolvedId = idRemap[rawId] ?? rawId;
+            if (!resolvedId.startsWith('local-')) {
+              await _repo.deleteHabit(resolvedId);
+            }
+            syncedCount++;
+          case SyncOpType.setLogCount:
+            final rawId = op.payload['habit_id'] as String? ?? '';
+            final resolvedId = idRemap[rawId] ?? rawId;
+            final date = HappitsDateUtils.parseIsoDate(
+              op.payload['completed_on'] as String,
+            );
+            final count = (op.payload['count'] as num?)?.toInt() ?? 0;
+            await _repo.setLogCount(
+              habitId: resolvedId,
+              userId: uid,
+              date: date,
+              count: count,
+            );
+            syncedCount++;
+        }
+      } catch (e) {
+        if (isNetworkError(e)) {
+          _connectivity?.markOfflineFromError();
+          // Preserve this op and all subsequent ops for the next reconnect.
+          remaining.addAll(ops.sublist(i));
+          break;
+        }
+        // Non-network error (e.g., auth session expired): preserve op so user data is never lost.
+        remaining.addAll(ops.sublist(i));
+        break;
+      }
+    }
+
+    await _syncQueue.replaceAll(uid, remaining);
+    await _refreshPendingCount();
+    _syncing = false;
+
+    if (remaining.isEmpty) {
+      _isOffline = false;
+      if (refreshAfter) {
+        await loadAll(userId: uid);
+      }
+    } else {
+      notifyListeners();
+    }
+    return syncedCount;
   }
 
   List<Habit> scheduledHabitsFor(DateTime date) =>
@@ -470,6 +830,19 @@ class HabitController extends ChangeNotifier {
     _logs = updated;
     notifyListeners();
 
+    final offlineNow =
+        (_connectivity != null && !_connectivity.isOnline) ||
+            habitId.startsWith('local-');
+    if (offlineNow) {
+      await _queueLogOffline(
+        userId: userId,
+        habitId: habitId,
+        dateKey: key,
+        count: nextCount,
+      );
+      return null;
+    }
+
     try {
       final saved = await _repo.setLogCount(
         habitId: habitId,
@@ -487,14 +860,55 @@ class HabitController extends ChangeNotifier {
       notifyListeners();
       return null;
     } catch (e) {
+      if (isNetworkError(e)) {
+        _connectivity?.markOfflineFromError();
+        await _queueLogOffline(
+          userId: userId,
+          habitId: habitId,
+          dateKey: key,
+          count: nextCount,
+        );
+        return null;
+      }
       _logs = previousLogs;
       notifyListeners();
       return friendlyErrorMessage(e);
     }
   }
 
+  Future<void> _queueLogOffline({
+    required String userId,
+    required String habitId,
+    required String dateKey,
+    required int count,
+  }) async {
+    _isOffline = true;
+    await _syncQueue.enqueue(
+      userId,
+      PendingSyncOp(
+        id: 'op-log-${DateTime.now().microsecondsSinceEpoch}',
+        type: SyncOpType.setLogCount,
+        payload: {
+          'habit_id': habitId,
+          'completed_on': dateKey,
+          'count': count,
+        },
+      ),
+    );
+    await _refreshPendingCount();
+    await _persistAndPushWidget();
+    notifyListeners();
+  }
+
   Future<String?> createHabit(HabitDraft draft, {required String userId}) async {
     _activeUserId = userId;
+    final offlineNow = _connectivity != null && !_connectivity.isOnline;
+
+    if (offlineNow) {
+      await _createHabitOffline(draft, userId: userId);
+      return null;
+    }
+
     try {
       final created = await _repo.createHabit(draft, userId: userId);
       _habits = [..._habits, created];
@@ -503,11 +917,69 @@ class HabitController extends ChangeNotifier {
       notifyListeners();
       return null;
     } catch (e) {
+      if (isNetworkError(e)) {
+        _connectivity?.markOfflineFromError();
+        await _createHabitOffline(draft, userId: userId);
+        return null;
+      }
       return friendlyErrorMessage(e);
     }
   }
 
+  Future<void> _createHabitOffline(
+    HabitDraft draft, {
+    required String userId,
+  }) async {
+    _isOffline = true;
+    final localId = 'local-${DateTime.now().microsecondsSinceEpoch}';
+    final localHabit = Habit(
+      id: localId,
+      userId: userId,
+      title: draft.title.trim(),
+      description: draft.description.trim(),
+      iconKey: draft.iconKey,
+      colorKey: draft.colorKey,
+      frequency: draft.frequency,
+      targetDays: draft.targetDays,
+      targetCount: draft.targetCount,
+      reminderTime: draft.reminderTime,
+      createdAt: DateTime.now(),
+    );
+    _habits = [..._habits, localHabit];
+    await _reminders.syncReminder(localHabit);
+    await _syncQueue.enqueue(
+      userId,
+      PendingSyncOp(
+        id: 'op-create-$localId',
+        type: SyncOpType.createHabit,
+        payload: {
+          'local_id': localId,
+          'title': localHabit.title,
+          'description': localHabit.description,
+          'icon_key': localHabit.iconKey,
+          'color_key': localHabit.colorKey,
+          'frequency_type': localHabit.frequency.value,
+          'target_days': localHabit.targetDays,
+          'target_count': localHabit.targetCount,
+          'reminder_time': localHabit.reminderTime,
+        },
+      ),
+    );
+    await _refreshPendingCount();
+    await _persistAndPushWidget();
+    notifyListeners();
+  }
+
   Future<String?> updateHabit(Habit habit) async {
+    final uid = _activeUserId ?? habit.userId;
+    final offlineNow =
+        (_connectivity != null && !_connectivity.isOnline) ||
+            habit.id.startsWith('local-');
+    if (offlineNow) {
+      await _updateHabitOffline(habit, userId: uid);
+      return null;
+    }
+
     try {
       final saved = await _repo.updateHabit(habit);
       _habits = _habits.map((h) => h.id == saved.id ? saved : h).toList();
@@ -516,8 +988,34 @@ class HabitController extends ChangeNotifier {
       notifyListeners();
       return null;
     } catch (e) {
+      if (isNetworkError(e)) {
+        _connectivity?.markOfflineFromError();
+        await _updateHabitOffline(habit, userId: uid);
+        return null;
+      }
       return friendlyErrorMessage(e);
     }
+  }
+
+  Future<void> _updateHabitOffline(Habit habit, {required String userId}) async {
+    _isOffline = true;
+    _habits = _habits.map((h) => h.id == habit.id ? habit : h).toList();
+    await _reminders.syncReminder(habit);
+    await _syncQueue.enqueue(
+      userId,
+      PendingSyncOp(
+        id: 'op-update-${DateTime.now().microsecondsSinceEpoch}',
+        type: SyncOpType.updateHabit,
+        payload: {
+          'id': habit.id,
+          ...habit.toUpdateJson(),
+          'created_at': habit.createdAt.toIso8601String(),
+        },
+      ),
+    );
+    await _refreshPendingCount();
+    await _persistAndPushWidget();
+    notifyListeners();
   }
 
   Future<String?> toggleArchive(Habit habit) =>
@@ -530,17 +1028,50 @@ class HabitController extends ChangeNotifier {
     _logs = _logs.where((l) => l.habitId != habitId).toList();
     notifyListeners();
 
+    final uid = _activeUserId;
+    final offlineNow =
+        (_connectivity != null && !_connectivity.isOnline) ||
+            habitId.startsWith('local-');
+    if (offlineNow && uid != null) {
+      await _deleteHabitOffline(habitId, userId: uid);
+      return null;
+    }
+
     try {
       await _repo.deleteHabit(habitId);
       await _reminders.cancelReminder(habitId);
       unawaited(_persistAndPushWidget());
       return null;
     } catch (e) {
+      if (isNetworkError(e) && uid != null) {
+        _connectivity?.markOfflineFromError();
+        await _deleteHabitOffline(habitId, userId: uid);
+        return null;
+      }
       _habits = previousHabits;
       _logs = previousLogs;
       notifyListeners();
       return friendlyErrorMessage(e);
     }
+  }
+
+  Future<void> _deleteHabitOffline(
+    String habitId, {
+    required String userId,
+  }) async {
+    _isOffline = true;
+    await _reminders.cancelReminder(habitId);
+    await _syncQueue.enqueue(
+      userId,
+      PendingSyncOp(
+        id: 'op-del-${DateTime.now().microsecondsSinceEpoch}',
+        type: SyncOpType.deleteHabit,
+        payload: {'habit_id': habitId},
+      ),
+    );
+    await _refreshPendingCount();
+    await _persistAndPushWidget();
+    notifyListeners();
   }
 
   Future<void> _persistAndPushWidget() async {
