@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/services/sound_effects_service.dart';
 import '../../data/models/habit.dart';
 import '../../shared/widgets/pebble_motion.dart';
 import '../../state/app_controllers.dart';
@@ -16,11 +17,13 @@ class HomeShell extends StatefulWidget {
     required this.authController,
     required this.habitController,
     required this.themeController,
+    this.soundController,
   });
 
   final AuthController authController;
   final HabitController habitController;
   final ThemeController themeController;
+  final SoundEffectsController? soundController;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -124,6 +127,7 @@ class _HomeShellState extends State<HomeShell> {
                     authController: widget.authController,
                     habitController: widget.habitController,
                     themeController: widget.themeController,
+                    soundController: widget.soundController,
                   ),
               },
             ),

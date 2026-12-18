@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/services/connectivity_service.dart';
+import 'core/services/sound_effects_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/auth/setup_required_screen.dart';
@@ -18,6 +19,7 @@ class HappitsApp extends StatelessWidget {
     this.habitController,
     this.connectivityController,
     required this.themeController,
+    this.soundController,
     this.useSystemFont = false,
     this.showLaunchSplash = false,
   });
@@ -27,6 +29,7 @@ class HappitsApp extends StatelessWidget {
   final HabitController? habitController;
   final ConnectivityController? connectivityController;
   final ThemeController themeController;
+  final SoundEffectsController? soundController;
   final bool useSystemFont;
   final bool showLaunchSplash;
 
@@ -57,6 +60,7 @@ class HappitsApp extends StatelessWidget {
                 authController: authController!,
                 habitController: habitController!,
                 themeController: themeController,
+                soundController: soundController,
               );
             },
           );
@@ -78,6 +82,7 @@ class HappitsApp extends StatelessWidget {
             }
             return PebbleLaunchSplashOverlay(
               enabled: showLaunchSplash,
+              onLaunchStart: () => soundController?.play(PebbleSound.open),
               child: content,
             );
           },

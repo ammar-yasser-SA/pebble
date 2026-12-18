@@ -2,6 +2,8 @@ package com.happits.happits
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.SoundPool
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -17,10 +19,51 @@ class MainActivity : FlutterActivity() {
     private var pendingLaunchAction: String? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var soundPool: SoundPool? = null
+    private val soundIds = mutableMapOf<String, Int>()
+    private val loadedSounds = mutableSetOf<Int>()
+    private var pendingSoundName: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         captureLaunchAction(intent)
+        initSoundPool()
+    }
+
+    private fun initSoundPool() {
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val pool = SoundPool.Builder()
+            .setMaxStreams(4)
+            .setAudioAttributes(attrs)
+            .build()
+        pool.setOnLoadCompleteListener { sp, sampleId, status ->
+            if (status == 0) {
+                loadedSounds.add(sampleId)
+                val queued = pendingSoundName
+                if (queued != null && soundIds[queued] == sampleId) {
+                    pendingSoundName = null
+                    sp.play(sampleId, 0.72f, 0.72f, 1, 0, 1.0f)
+                }
+            }
+        }
+        soundIds["open"] = pool.load(this, R.raw.pebble_open, 1)
+        soundIds["add"] = pool.load(this, R.raw.pebble_add, 1)
+        soundIds["check"] = pool.load(this, R.raw.pebble_check, 1)
+        soundIds["complete"] = pool.load(this, R.raw.pebble_complete, 1)
+        soundPool = pool
+    }
+
+    private fun playPebbleSound(name: String) {
+        val sp = soundPool ?: return
+        val id = soundIds[name] ?: return
+        if (loadedSounds.contains(id)) {
+            sp.play(id, 0.72f, 0.72f, 1, 0, 1.0f)
+        } else {
+            pendingSoundName = name
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -95,6 +138,14 @@ class MainActivity : FlutterActivity() {
                     result.success(isCurrentlyOnline())
                 }
 
+                "playSound" -> {
+                    val name = call.arguments as? String
+                    if (!name.isNullOrBlank()) {
+                        playPebbleSound(name)
+                    }
+                    result.success(null)
+                }
+
                 else -> result.notImplemented()
             }
         }
@@ -157,6 +208,10 @@ class MainActivity : FlutterActivity() {
             } catch (_: Exception) {}
         }
         networkCallback = null
+        soundPool?.release()
+        soundPool = null
+        soundIds.clear()
+        loadedSounds.clear()
         super.onDestroy()
     }
 

@@ -11,6 +11,7 @@ import '../core/services/home_widget_service.dart';
 import '../core/services/offline_sync_queue.dart';
 import '../core/services/pin_vault.dart';
 import '../core/services/reminder_service.dart';
+import '../core/services/sound_effects_service.dart';
 import '../core/utils/date_utils.dart';
 import '../data/models/habit.dart';
 import '../data/models/habit_log.dart';
@@ -547,12 +548,14 @@ class HabitController extends ChangeNotifier {
     OfflineSyncQueue? syncQueue,
     ConnectivityController? connectivity,
     bool Function()? hasLiveAuthSession,
+    SoundEffectsController? soundEffects,
   })  : _reminders = reminders ?? const NoopReminderService(),
         _cache = cache ?? const NoopHabitCache(),
         _homeWidget = homeWidget ?? const NoopHomeWidgetService(),
         _syncQueue = syncQueue ?? MemoryOfflineSyncQueue(),
         _connectivity = connectivity,
-        _hasLiveAuthSession = hasLiveAuthSession;
+        _hasLiveAuthSession = hasLiveAuthSession,
+        _soundEffects = soundEffects;
 
   final HabitRepository _repo;
   final ReminderService _reminders;
@@ -561,6 +564,7 @@ class HabitController extends ChangeNotifier {
   final OfflineSyncQueue _syncQueue;
   final ConnectivityController? _connectivity;
   final bool Function()? _hasLiveAuthSession;
+  final SoundEffectsController? _soundEffects;
 
   /// True when either the device is offline OR the user unlocked locally with
   /// their device PIN without an active Supabase JWT (so writes must queue locally
@@ -915,6 +919,14 @@ class HabitController extends ChangeNotifier {
     }
 
     _logs = updated;
+    if (nextCount > 0) {
+      final scheduled = scheduledHabitsFor(date);
+      final allDoneNow =
+          scheduled.isNotEmpty && completedCountForDate(date) == scheduled.length;
+      _soundEffects?.play(
+        allDoneNow ? PebbleSound.complete : PebbleSound.check,
+      );
+    }
     notifyListeners();
 
     final offlineNow = _shouldQueueLocally || habitId.startsWith('local-');
@@ -1017,6 +1029,7 @@ class HabitController extends ChangeNotifier {
     // 1. Update UI immediately in 1 frame (0 ms wait).
     _habits = [..._habits, ...locals];
     _loadedOnce = true;
+    _soundEffects?.play(PebbleSound.add);
     notifyListeners();
 
     // Persist cache + widget + any reminders without blocking UI transition.
@@ -1102,6 +1115,7 @@ class HabitController extends ChangeNotifier {
     try {
       final created = await _repo.createHabit(draft, userId: userId);
       _habits = [..._habits, created];
+      _soundEffects?.play(PebbleSound.add);
       unawaited(_reminders.syncReminder(created));
       unawaited(_persistAndPushWidget());
       notifyListeners();
@@ -1136,6 +1150,7 @@ class HabitController extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
     _habits = [..._habits, localHabit];
+    _soundEffects?.play(PebbleSound.add);
     unawaited(_reminders.syncReminder(localHabit));
     await _syncQueue.enqueue(
       userId,

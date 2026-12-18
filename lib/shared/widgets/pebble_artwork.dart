@@ -561,10 +561,12 @@ class PebbleLaunchSplashOverlay extends StatefulWidget {
     super.key,
     required this.child,
     this.enabled = true,
+    this.onLaunchStart,
   });
 
   final Widget child;
   final bool enabled;
+  final VoidCallback? onLaunchStart;
 
   @override
   State<PebbleLaunchSplashOverlay> createState() =>
@@ -602,6 +604,7 @@ class _PebbleLaunchSplashOverlayState extends State<PebbleLaunchSplashOverlay>
     if (MediaQuery.disableAnimationsOf(context)) {
       _done = true;
     } else {
+      widget.onLaunchStart?.call();
       _ctrl.forward();
     }
   }

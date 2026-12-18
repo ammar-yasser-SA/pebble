@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/services/pin_vault.dart';
+import '../../core/services/sound_effects_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../shared/widgets/botanical_card.dart';
 import '../../shared/widgets/pebble_motion.dart';
@@ -13,11 +14,13 @@ class ProfileScreen extends StatelessWidget {
     required this.authController,
     required this.habitController,
     required this.themeController,
+    this.soundController,
   });
 
   final AuthController authController;
   final HabitController habitController;
   final ThemeController themeController;
+  final SoundEffectsController? soundController;
 
   Future<void> _editDisplayName(BuildContext context) async {
     final ctrl = TextEditingController(
@@ -218,13 +221,18 @@ class ProfileScreen extends StatelessWidget {
     final colors = context.happitsColors;
 
     return ListenableBuilder(
-      listenable:
-          Listenable.merge([authController, habitController, themeController]),
+      listenable: Listenable.merge([
+        authController,
+        habitController,
+        themeController,
+        ?soundController,
+      ]),
       builder: (context, _) {
         final user = authController.user;
         final archived = habitController.archivedHabits;
         final hasPin = authController.currentUserHasLocalPin;
         final pending = habitController.pendingSyncCount;
+        final soundsOn = soundController?.enabled ?? true;
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 128),
@@ -322,6 +330,52 @@ class ProfileScreen extends StatelessWidget {
                 ],
               ),
             ),
+            if (soundController != null) ...[
+              const SizedBox(height: 12),
+              BotanicalCard(
+                borderRadius: 22,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: soundsOn ? colors.blossomWash : colors.surfaceMuted,
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(
+                        soundsOn
+                            ? Icons.volume_up_rounded
+                            : Icons.volume_off_rounded,
+                        size: 21,
+                        color: soundsOn ? colors.blossomInk : colors.inkMuted,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Sounds & effects', style: textTheme.titleSmall),
+                          const SizedBox(height: 2),
+                          Text(
+                            soundsOn
+                                ? 'Opening chime, habit & completion sounds'
+                                : 'Muted across the app',
+                            style: textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Switch.adaptive(
+                      value: soundsOn,
+                      onChanged: (value) => soundController!.setEnabled(value),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             Text('Appearance', style: textTheme.titleMedium),
             const SizedBox(height: 10),

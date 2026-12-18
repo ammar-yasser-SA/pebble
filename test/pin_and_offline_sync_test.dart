@@ -6,6 +6,7 @@ import 'package:happits/core/services/connectivity_service.dart';
 import 'package:happits/core/services/habit_cache.dart';
 import 'package:happits/core/services/offline_sync_queue.dart';
 import 'package:happits/core/services/pin_vault.dart';
+import 'package:happits/core/services/sound_effects_service.dart';
 import 'package:happits/core/utils/date_utils.dart';
 import 'package:happits/data/models/habit.dart';
 import 'package:happits/data/models/habit_log.dart';
@@ -368,5 +369,48 @@ void main() {
       expect(repo.remoteHabits.length, 2);
       expect(hc.activeHabits.every((h) => h.id.startsWith('srv-')), isTrue);
     });
+
+    test('SoundEffectsController plays add/complete chimes and respects mute toggle',
+        () async {
+      final played = <PebbleSound>[];
+      final spyPlayer = _SpySoundPlayer(played);
+      final sounds = SoundEffectsController(
+        initialEnabled: true,
+        player: spyPlayer,
+      );
+      final repo = _SyncTestHabitRepo();
+      final hc = HabitController(
+        repo,
+        cache: const NoopHabitCache(),
+        soundEffects: sounds,
+      );
+      addTearDown(() {
+        hc.dispose();
+        sounds.dispose();
+      });
+
+      // Adding habit triggers add chime
+      await hc.createHabit(const HabitDraft(title: 'Read'), userId: 'u-snd');
+      expect(played, [PebbleSound.add]);
+
+      // Completing the only habit triggers 100% completion chord
+      await hc.stepHabit(hc.activeHabits.first, userId: 'u-snd');
+      expect(played, [PebbleSound.add, PebbleSound.complete]);
+
+      // Turning off sounds suppresses all further audio effects
+      sounds.setEnabled(false);
+      await hc.createHabit(const HabitDraft(title: 'Walk'), userId: 'u-snd');
+      expect(played, [PebbleSound.add, PebbleSound.complete]);
+    });
   });
+}
+
+class _SpySoundPlayer implements SoundPlayer {
+  _SpySoundPlayer(this.log);
+  final List<PebbleSound> log;
+
+  @override
+  Future<void> play(PebbleSound sound) async {
+    log.add(sound);
+  }
 }

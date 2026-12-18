@@ -9,6 +9,7 @@ import 'core/services/home_widget_service.dart';
 import 'core/services/offline_sync_queue.dart';
 import 'core/services/pin_vault.dart';
 import 'core/services/reminder_service.dart';
+import 'core/services/sound_effects_service.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/habit_repository.dart';
 import 'state/app_controllers.dart';
@@ -17,12 +18,14 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final themeController = await ThemeController.load();
+  final soundController = await SoundEffectsController.load();
 
   if (!AppConfig.isSupabaseConfigured) {
     runApp(
       HappitsApp(
         isConfigured: false,
         themeController: themeController,
+        soundController: soundController,
         showLaunchSplash: true,
       ),
     );
@@ -58,6 +61,7 @@ Future<void> main() async {
     syncQueue: PrefsOfflineSyncQueue(),
     connectivity: connectivityController,
     hasLiveAuthSession: () => authController.hasLiveSupabaseSession,
+    soundEffects: soundController,
   );
 
   runApp(
@@ -67,6 +71,7 @@ Future<void> main() async {
       habitController: habitController,
       connectivityController: connectivityController,
       themeController: themeController,
+      soundController: soundController,
       showLaunchSplash: true,
     ),
   );
