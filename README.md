@@ -19,7 +19,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/pebble_brand_banner.png" width="760" alt="Pebble Light and Dark splash screens and launcher icon" />
+  <img src="docs/screenshots/11_pin_dark.png" width="190" alt="Pebble device-bound 4-box PIN unlock screen" />
+  <img src="docs/screenshots/03_today_light.png" width="190" alt="Pebble Today screen in Lavender Cloud light mode" />
+  <img src="docs/screenshots/07_today_dark.png" width="190" alt="Pebble Today screen in Midnight Indigo dark mode" />
+  <img src="docs/screenshots/09_insights_dark.png" width="190" alt="Pebble Insights calendar and bar chart" />
 </p>
 
 ---
@@ -58,11 +61,28 @@ Most mobile habit trackers either lock out completely without Wi-Fi or keep all 
 - 4 custom synthesized cozy acoustic chimes (`pebble_open`, `pebble_add`, `pebble_check`, `pebble_complete`) played via native Android `SoundPool`, with a persisted **Sounds & effects** toggle in Profile.
 - Native Kotlin Android Home Screen Widget (`HappitsWidgetProvider`) showing today's progress bar, remaining habits, and a `+` quick-add launch action in both Light and Dark mode.
 
-## Splash & Brand Previews
+## Screenshots
 
-| Light Mode Splash (`#F7F6FC`) | Dark Mode Splash (`#111021`) | Launcher Icon |
+### Light Mode — Lavender Cloud (`#F7F6FC`)
+
+| Splash | Today | Habits | Insights |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/01_splash_light.png" width="190" alt="Pebble light splash screen" /> | <img src="docs/screenshots/03_today_light.png" width="190" alt="Pebble Today light screen" /> | <img src="docs/screenshots/04_habits_light.png" width="190" alt="Pebble Habits light screen" /> | <img src="docs/screenshots/05_insights_light.png" width="190" alt="Pebble Insights light screen" /> |
+
+### Dark Mode — Midnight Indigo (`#111021`) & Security
+
+| Splash | Device 4-Box PIN | Today | Profile & Sync |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/02_splash_dark.png" width="190" alt="Pebble dark splash screen" /> | <img src="docs/screenshots/11_pin_dark.png" width="190" alt="Pebble device-bound 4-digit PIN lock screen" /> | <img src="docs/screenshots/07_today_dark.png" width="190" alt="Pebble Today dark screen" /> | <img src="docs/screenshots/10_profile_dark.png" width="190" alt="Pebble Profile dark screen with PIN, Cloud sync, and Sounds toggle" /> |
+
+<details>
+<summary>More screens (Profile Light · Habits Dark · Insights Dark)</summary>
+
+| Profile (Light) | Habits (Dark) | Insights (Dark) |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/01_splash_light.png" width="210" alt="Pebble light splash screen" /> | <img src="docs/screenshots/02_splash_dark.png" width="210" alt="Pebble dark splash screen" /> | <img src="docs/brand/pebble-logo.png" width="160" alt="Pebble launcher icon" /> |
+| <img src="docs/screenshots/06_profile_light.png" width="190" alt="Pebble Profile light screen" /> | <img src="docs/screenshots/08_habits_dark.png" width="190" alt="Pebble Habits dark screen" /> | <img src="docs/screenshots/09_insights_dark.png" width="190" alt="Pebble Insights dark screen" /> |
+
+</details>
 
 ## Tech stack
 
