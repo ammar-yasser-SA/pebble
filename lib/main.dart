@@ -26,6 +26,7 @@ Future<void> main() async {
   await Supabase.initialize(
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabaseKey,
+    debug: false,
   );
 
   final client = Supabase.instance.client;

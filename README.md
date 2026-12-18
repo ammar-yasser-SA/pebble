@@ -1,4 +1,4 @@
-# happits.
+# Happits.
 
 <p align="center">
   <img src="assets/images/mascot_animated.webp" alt="Happits animated botanical mascot" width="220" />
@@ -14,7 +14,7 @@
 ## Features
 
 - **Animated Mascot Onboarding & Auth** — Full-bleed welcome flow and credential screens powered by a compressed 14 fps looping WebP animation (`976 KB`, zero video-player plugin bloat) with reduced-motion fallback.
-- **Interactive Demo Mode** — 1-tap guest demo right from the welcome screen with 5 pre-seeded habits and 12 weeks of natural activity history so reviewers can test every screen without creating an account.
+- **Email Authentication & Per-User Sync** — Email/password sign-up, sign-in, and password reset powered by Supabase Auth with strict strong-password validation and automatic per-user email & profile syncing via Postgres triggers.
 - **Today & First-Run Habit Picker** — Interactive 7-day calendar strip, mascot daily progress banner, `Hide done` filter, single-tap and multi-count (`0 / 6 glasses`) check-offs with optimistic UI and automatic rollback on network failure.
 - **Insights & Calendar** — `Last 7 days` / `Last 30 days` pill switcher, vertical capsule completion chart, interactive monthly calendar with completion shading, and per-habit streak breakdown.
 - **Schedule-Aware Streaks** — Custom target days (Daily, Weekdays, or Mon–Sun) where scheduled rest days never break an active streak.
@@ -25,7 +25,7 @@
 
 ## Architecture
 
-Happits intentionally uses Flutter's built-in `ChangeNotifier` + `ListenableBuilder` over clean abstract repository interfaces — zero third-party state-management boilerplate, straightforward dependency injection for unit/widget tests, and instant swap between live Supabase and in-memory Demo Mode.
+Happits. intentionally uses Flutter's built-in `ChangeNotifier` + `ListenableBuilder` over clean abstract repository interfaces — zero third-party state-management boilerplate and straightforward dependency injection for unit/widget tests.
 
 ```mermaid
 flowchart LR
@@ -33,13 +33,11 @@ flowchart LR
   Ctrl["State Controllers<br/>(AuthController, HabitController, ThemeController)"]
   Repo["Repository Interfaces<br/>(AuthRepository, HabitRepository, ReminderService)"]
   Supa["Supabase Auth + Postgres<br/>(RLS + Migrations)"]
-  Demo["In-Memory Demo Repositories"]
   Notif["Local Notifications<br/>(flutter_local_notifications)"]
 
   UI --> Ctrl
   Ctrl --> Repo
   Repo --> Supa
-  Repo --> Demo
   Ctrl --> Notif
 ```
 
@@ -49,7 +47,7 @@ Schema migrations live in [`supabase/migrations/`](supabase/migrations/):
 
 | Table | Purpose | Security |
 | --- | --- | --- |
-| `public.profiles` | User display name (auto-created via `on_auth_user_created` trigger) | RLS `to authenticated` using `(select auth.uid()) = id` |
+| `public.profiles` | User email & display name (auto-created and synced via `auth.users` triggers) | RLS `to authenticated` using `(select auth.uid()) = id` |
 | `public.habits` | Title, cue, icon/color tokens, schedule days, target count, `reminder_time` | RLS `to authenticated` using `(select auth.uid()) = user_id` |
 | `public.habit_logs` | Daily check-in counts with `unique (habit_id, completed_on)` | RLS `to authenticated` using `(select auth.uid()) = user_id` |
 
@@ -92,13 +90,13 @@ lib/
 ### 1. Configure Supabase
 
 1. Create a Supabase project.
-2. Run the SQL migrations in [`supabase/migrations/`](supabase/migrations/) in order (`20261218000000_init_happits.sql`, then `20261218010000_add_habit_reminder_time.sql`).
+2. Run the SQL migrations in [`supabase/migrations/`](supabase/migrations/) in order — or restore the entire schema in one step using [`supabase/backup/happits_schema_backup.sql`](supabase/backup/happits_schema_backup.sql).
 3. Copy `.env.example.json` to `.env.json` (git-ignored) and fill in your credentials:
 
 ```json
 {
   "SUPABASE_URL": "https://your-project-ref.supabase.co",
-  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_..."
+  "SUPABASE_PUBLISHABLE_KEY": "YOUR-SUPABASE-PUBLISHABLE-KEY"
 }
 ```
 

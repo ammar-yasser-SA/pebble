@@ -10,13 +10,11 @@ class ProfileScreen extends StatelessWidget {
     required this.authController,
     required this.habitController,
     required this.themeController,
-    this.isDemoMode = false,
   });
 
   final AuthController authController;
   final HabitController habitController;
   final ThemeController themeController;
-  final bool isDemoMode;
 
   Future<void> _editDisplayName(BuildContext context) async {
     final ctrl = TextEditingController(
@@ -73,11 +71,6 @@ class ProfileScreen extends StatelessWidget {
   }
 
   Future<void> _confirmSignOut(BuildContext context) async {
-    if (isDemoMode) {
-      habitController.clear();
-      await authController.signOut();
-      return;
-    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -153,9 +146,7 @@ class ProfileScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          isDemoMode
-                              ? 'Demo mode — sample data stays on device'
-                              : (user?.email ?? ''),
+                          user?.email ?? '',
                           style: textTheme.bodySmall,
                         ),
                       ],
@@ -245,7 +236,7 @@ class ProfileScreen extends StatelessWidget {
                 foregroundColor: Theme.of(context).colorScheme.error,
               ),
               icon: const Icon(Icons.logout_rounded, size: 18),
-              label: Text(isDemoMode ? 'Exit demo & sign in' : 'Sign out'),
+              label: const Text('Sign out'),
             ),
           ],
         );

@@ -114,6 +114,7 @@ class SupabaseAuthRepository implements AuthRepository {
 
     await _client.from('profiles').upsert({
       'id': user.id,
+      'email': user.email ?? '',
       'display_name': cleaned,
     });
 
@@ -131,10 +132,24 @@ class SupabaseAuthRepository implements AuthRepository {
     try {
       final row = await _client
           .from('profiles')
-          .select('display_name')
+          .select('display_name, email')
           .eq('id', fallback.id)
           .maybeSingle();
-      final dbName = (row?['display_name'] as String?)?.trim() ?? '';
+      if (row == null) {
+        await _client.from('profiles').upsert({
+          'id': fallback.id,
+          'email': fallback.email,
+          'display_name': fallback.displayName,
+        });
+        return fallback;
+      }
+      final dbName = (row['display_name'] as String?)?.trim() ?? '';
+      final dbEmail = (row['email'] as String?)?.trim() ?? '';
+      if (dbEmail.isEmpty && fallback.email.isNotEmpty) {
+        await _client
+            .from('profiles')
+            .update({'email': fallback.email}).eq('id', fallback.id);
+      }
       if (dbName.isNotEmpty) {
         return fallback.copyWith(displayName: dbName);
       }

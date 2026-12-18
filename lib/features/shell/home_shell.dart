@@ -15,13 +15,11 @@ class HomeShell extends StatefulWidget {
     required this.authController,
     required this.habitController,
     required this.themeController,
-    this.isDemoMode = false,
   });
 
   final AuthController authController;
   final HabitController habitController;
   final ThemeController themeController;
-  final bool isDemoMode;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -118,7 +116,6 @@ class _HomeShellState extends State<HomeShell> {
                   authController: widget.authController,
                   habitController: widget.habitController,
                   themeController: widget.themeController,
-                  isDemoMode: widget.isDemoMode,
                 ),
             },
           ),

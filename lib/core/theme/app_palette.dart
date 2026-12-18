@@ -14,7 +14,7 @@ class AppPalette {
   static const Color sage = Color(0xFF7B966B);
   static const Color sageAccent = Color(0xFF537547);
   static const Color blossom = Color(0xFFFDB3AD);
-  static const Color blossomDot = Color(0xFFE8867F);
+  static const Color blossomDot = Color(0xFFD9433E);
   static const Color blossomDeep = Color(0xFFB8524B);
   static const Color apricot = Color(0xFFEACFB4);
   static const Color apricotDeep = Color(0xFF9E622E);

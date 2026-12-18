@@ -99,6 +99,7 @@ class _FakeHabitRepository implements HabitRepository {
       frequency: draft.frequency,
       targetDays: draft.targetDays,
       targetCount: draft.targetCount,
+      reminderTime: draft.reminderTime,
       createdAt: DateTime.now(),
     );
     _habits.add(habit);
@@ -156,7 +157,7 @@ void main() {
     expect(find.byType(Image), findsOneWidget);
   });
 
-  testWidgets('walks through Welcome, Sign In, Today check-off, and 4 tabs',
+  testWidgets('email-only welcome, sign in, check-off, and 4 tabs (no demo)',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -185,15 +186,15 @@ void main() {
       ),
     );
 
-    // Step 1: Welcome screen with animated mascot
+    // Welcome screen: Happits. wordmark, no Demo button
     expect(find.text('One small habit\nat a time.'), findsOneWidget);
-    expect(find.byType(Image), findsOneWidget);
+    expect(find.text('Try interactive demo'), findsNothing);
 
     await tester.tap(find.text('Get started'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    // Step 2: Credentials screen validation & sign in
+    // Credentials validation & sign in
     expect(find.text('Welcome back'), findsOneWidget);
     final signInBtn = find.widgetWithText(FilledButton, 'Sign in');
     await tester.ensureVisible(signInBtn);
@@ -203,22 +204,21 @@ void main() {
 
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), 'mina@happits.app');
-    await tester.enterText(fields.at(1), 'secret123');
+    await tester.enterText(fields.at(1), 'Secure123');
     await tester.ensureVisible(signInBtn);
     await tester.tap(signInBtn);
     await tester.pumpAndSettle();
 
-    // Step 3: Today screen with Daily progress banner & habit check-off
+    // Today check-off
     expect(find.text('Hi, Mina.'), findsOneWidget);
     expect(find.text('Daily progress'), findsOneWidget);
     expect(find.text('0 of 1 done'), findsOneWidget);
-    expect(find.text('Morning stretch'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Complete Morning stretch'));
     await tester.pumpAndSettle();
     expect(find.text('All 1 done'), findsOneWidget);
 
-    // Step 4: Navigate across all 4 tabs
+    // Navigate across Habits, Insights, Profile
     await tester.tap(find.text('Habits'));
     await tester.pumpAndSettle();
     expect(find.text('Active (1)'), findsOneWidget);
@@ -233,7 +233,7 @@ void main() {
     expect(find.text('mina@happits.app'), findsOneWidget);
   });
 
-  testWidgets('enters and exits interactive demo mode from welcome screen',
+  testWidgets('enforces strong password rules on email sign-up',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -262,22 +262,23 @@ void main() {
       ),
     );
 
-    final demoBtn = find.text('Try interactive demo');
-    await tester.ensureVisible(demoBtn);
-    await tester.tap(demoBtn);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Hi, Guest.'), findsOneWidget);
-    expect(find.text('2 of 5 done'), findsOneWidget);
-    expect(find.text('Drink water'), findsOneWidget);
-
-    await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
-    expect(find.text('Exit demo & sign in'), findsOneWidget);
-
-    await tester.tap(find.text('Exit demo & sign in'));
+    await tester.tap(find.text('Get started'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('One small habit\nat a time.'), findsOneWidget);
+
+    await tester.tap(find.text('Create account'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Mina');
+    await tester.enterText(fields.at(1), 'mina@happits.app');
+    await tester.enterText(fields.at(2), 'weak');
+    final createBtn = find.widgetWithText(FilledButton, 'Create profile');
+    await tester.ensureVisible(createBtn);
+    await tester.tap(createBtn);
+    await tester.pump();
+
+    expect(find.text('Use at least 8 characters.'), findsOneWidget);
   });
 }

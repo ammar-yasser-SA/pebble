@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_palette.dart';
 
-/// Bold lowercase brand wordmark (`happits.`) with a blossom-coral accent dot.
+/// Bold brand wordmark (`Happits.`) with the signature red dot.
 class HappitsWordmark extends StatelessWidget {
-  const HappitsWordmark({super.key, this.fontSize = 30});
+  const HappitsWordmark({super.key, this.fontSize = 32});
 
   final double fontSize;
 
@@ -20,11 +20,11 @@ class HappitsWordmark extends StatelessWidget {
       TextSpan(
         children: [
           TextSpan(
-            text: 'happits',
+            text: 'Happits',
             style: textTheme.displaySmall?.copyWith(
               fontSize: fontSize,
               fontWeight: FontWeight.w900,
-              letterSpacing: -1.0,
+              letterSpacing: -0.9,
               color: isDark ? colors.ink : AppPalette.forestInk,
             ),
           ),
@@ -33,7 +33,7 @@ class HappitsWordmark extends StatelessWidget {
             style: textTheme.displaySmall?.copyWith(
               fontSize: fontSize,
               fontWeight: FontWeight.w900,
-              color: isDark ? colors.blossomAccent : AppPalette.blossomDot,
+              color: AppPalette.blossomDot,
             ),
           ),
         ],

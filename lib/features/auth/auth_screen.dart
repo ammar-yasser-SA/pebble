@@ -12,11 +12,9 @@ class AuthScreen extends StatefulWidget {
   const AuthScreen({
     super.key,
     required this.authController,
-    this.onEnterDemo,
   });
 
   final AuthController authController;
-  final VoidCallback? onEnterDemo;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -137,10 +135,12 @@ class _AuthScreenState extends State<AuthScreen> {
     resetEmailCtrl.dispose();
   }
 
+  static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
   String? _validateEmail(String? value) {
     final v = (value ?? '').trim();
     if (v.isEmpty) return 'Enter your email address.';
-    if (!v.contains('@') || !v.contains('.')) {
+    if (!_emailPattern.hasMatch(v)) {
       return 'Enter a valid email address.';
     }
     return null;
@@ -149,8 +149,13 @@ class _AuthScreenState extends State<AuthScreen> {
   String? _validatePassword(String? value) {
     final v = value ?? '';
     if (v.isEmpty) return 'Enter your password.';
-    if (_mode == _AuthMode.signUp && v.length < 6) {
-      return 'Use at least 6 characters.';
+    if (_mode == _AuthMode.signUp) {
+      if (v.length < 8) {
+        return 'Use at least 8 characters.';
+      }
+      if (!RegExp(r'(?=.*[A-Za-z])(?=.*\d)').hasMatch(v)) {
+        return 'Include at least one letter and one number.';
+      }
     }
     return null;
   }
@@ -239,15 +244,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      if (widget.onEnterDemo != null) ...[
-                        OutlinedButton.icon(
-                          onPressed: widget.onEnterDemo,
-                          icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                          label: const Text('Try interactive demo'),
-                        ),
-                        const SizedBox(height: 14),
-                      ],
+                      const SizedBox(height: 18),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -432,7 +429,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             onFieldSubmitted: (_) => _submit(),
                             decoration: InputDecoration(
                               hintText: isSignUp
-                                  ? 'At least 6 characters'
+                                  ? '8+ chars with letters & numbers'
                                   : 'Enter your password',
                               suffixIcon: IconButton(
                                 tooltip: _obscurePassword
