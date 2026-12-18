@@ -60,7 +60,7 @@ class HappitsApp extends StatelessWidget {
         }
 
         return MaterialApp(
-          title: 'Happits.',
+          title: 'Pebble.',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(useSystemFont: useSystemFont),
           darkTheme: AppTheme.dark(useSystemFont: useSystemFont),

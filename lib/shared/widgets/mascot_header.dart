@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_palette.dart';
 
-/// Bold brand wordmark (`Happits.`) with the signature red dot.
+/// Bold brand wordmark (`Pebble.`) with the signature iris dot.
 class HappitsWordmark extends StatelessWidget {
   const HappitsWordmark({super.key, this.fontSize = 32});
 
@@ -20,7 +20,7 @@ class HappitsWordmark extends StatelessWidget {
       TextSpan(
         children: [
           TextSpan(
-            text: 'Happits',
+            text: 'Pebble',
             style: textTheme.displaySmall?.copyWith(
               fontSize: fontSize,
               fontWeight: FontWeight.w900,
@@ -33,7 +33,7 @@ class HappitsWordmark extends StatelessWidget {
             style: textTheme.displaySmall?.copyWith(
               fontSize: fontSize,
               fontWeight: FontWeight.w900,
-              color: AppPalette.blossomDot,
+              color: isDark ? colors.blossomAccent : AppPalette.blossomDot,
             ),
           ),
         ],
@@ -107,7 +107,7 @@ class _MascotStageState extends State<MascotStage>
     );
 
     final animatedMascot = Semantics(
-      label: 'Animated Happits mascot typing and looking at the camera',
+      label: 'Animated Pebble mascot typing and looking at the camera',
       image: true,
       child: disableMotion
           ? image

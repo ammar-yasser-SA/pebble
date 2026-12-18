@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
-        android:label="Happits."
+        android:label="Pebble."
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -37,7 +37,7 @@
         <receiver
             android:name=".HappitsWidgetProvider"
             android:exported="true"
-            android:label="Happits. Today">
+            android:label="Pebble. Today">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

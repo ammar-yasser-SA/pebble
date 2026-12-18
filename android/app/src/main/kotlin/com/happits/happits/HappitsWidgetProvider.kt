@@ -55,7 +55,7 @@ class HappitsWidgetProvider : AppWidgetProvider() {
                 views.setProgressBar(R.id.widget_progress, 100, 0, false)
                 views.setTextViewText(
                     R.id.widget_habits,
-                    "Open Happits. to view today's habits"
+                    "Open Pebble. to view today's habits"
                 )
             } else {
                 val summary = when {

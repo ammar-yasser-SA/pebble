@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
-        <color android:color="#FAF7F4" />
+        <color android:color="#F7F6FC" />
     </item>
     <item>
         <bitmap
             android:gravity="center"
-            android:src="@drawable/launch_mascot" />
+            android:src="@drawable/launch_pebble" />
     </item>
 </layer-list>

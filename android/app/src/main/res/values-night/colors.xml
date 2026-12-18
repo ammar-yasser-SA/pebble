@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_bg">#1E1C1A</color>
-    <color name="widget_border">#302C28</color>
-    <color name="widget_ink">#F5F1EB</color>
-    <color name="widget_ink_muted">#A69E95</color>
-    <color name="widget_dot">#D9433E</color>
-    <color name="widget_accent">#EAA099</color>
-    <color name="widget_track">#2E2A26</color>
-    <color name="widget_add_bg">#F0EAE1</color>
-    <color name="widget_add_fg">#141312</color>
+    <color name="widget_bg">#1B1A33</color>
+    <color name="widget_border">#302F57</color>
+    <color name="widget_ink">#F4F3FC</color>
+    <color name="widget_ink_muted">#A3A0C7</color>
+    <color name="widget_dot">#A59EFF</color>
+    <color name="widget_accent">#A59EFF</color>
+    <color name="widget_track">#2A2850</color>
+    <color name="widget_add_bg">#EFEEFC</color>
+    <color name="widget_add_fg">#111021</color>
 </resources>

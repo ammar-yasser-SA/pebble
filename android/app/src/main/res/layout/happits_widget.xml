@@ -23,7 +23,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-black"
-                android:text="Happits"
+                android:text="Pebble"
                 android:textColor="@color/widget_ink"
                 android:textSize="17sp" />
 
@@ -98,7 +98,7 @@
         android:ellipsize="end"
         android:lineSpacingExtra="3dp"
         android:maxLines="3"
-        android:text="Open Happits. to view today's habits"
+        android:text="Open Pebble. to view today's habits"
         android:textColor="@color/widget_ink_muted"
         android:textSize="12.5sp" />
 

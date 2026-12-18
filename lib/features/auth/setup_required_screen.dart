@@ -31,7 +31,7 @@ class SetupRequiredScreen extends StatelessWidget {
                   const MascotHeader(
                     title: 'Connect your Supabase project',
                     subtitle:
-                        'Happits stores your account, habits, and check-ins in Supabase. Add your project keys to start.',
+                        'Pebble stores your account, habits, and check-ins in Supabase. Add your project keys to start.',
                     imageHeight: 176,
                   ),
                   const SizedBox(height: 20),
