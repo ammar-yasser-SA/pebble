@@ -121,4 +121,9 @@ flutter build apk --release --dart-define-from-file=.env.json
 
 ## Screenshots
 
-> Add your phone captures in `docs/screenshots/` (Welcome, Today Light/Dark, Insights, and Habit Picker) and link them here before publishing.
+<p align="center">
+  <img src="docs/screenshots/welcome.png" alt="Welcome screen with animated mascot" width="190" />
+  <img src="docs/screenshots/today_light.png" alt="Today screen in light mode" width="190" />
+  <img src="docs/screenshots/today_dark.png" alt="Today screen in Warm Obsidian dark mode" width="190" />
+  <img src="docs/screenshots/insights_light.png" alt="Insights bar chart and monthly calendar" width="190" />
+</p>
