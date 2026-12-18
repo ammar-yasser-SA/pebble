@@ -1,70 +1,159 @@
-# Pebble.
+<p align="center">
+  <img src="docs/brand/pebble-logo.png" width="112" alt="Pebble logo" />
+</p>
+
+<h1 align="center">Pebble.</h1>
 
 <p align="center">
-  <img src="docs/screenshots/pebble_brand_banner.png" alt="Pebble Light and Dark Splash Screens and App Icon" width="760" />
+  <b>Small stones. Daily paths.</b><br/>
+  Calm, offline-first habit tracking for Android, with device-bound 4-digit PIN login and live Supabase sync, built with Flutter.
 </p>
 
 <p align="center">
-  <strong>Small stones. Daily paths.</strong><br/>
-  A calm, offline-first habit tracker built with Flutter, Supabase Auth &amp; Postgres (RLS), device-bound 4-digit PIN login, low-latency native Android sound effects, and a Lavender Cloud &amp; Midnight Indigo design system.
+  <a href="https://github.com/ammar-yasser-SA/pebble/actions/workflows/ci.yml"><img alt="Flutter CI" src="https://github.com/ammar-yasser-SA/pebble/actions/workflows/ci.yml/badge.svg" /></a>
+  <img alt="Flutter 3.38 / Dart 3.10" src="https://img.shields.io/badge/Flutter-3.38%20%7C%20Dart%203.10-02569B?logo=flutter&logoColor=white" />
+  <img alt="Supabase Auth & Postgres RLS" src="https://img.shields.io/badge/Supabase-Auth%20%7C%20Postgres%20RLS-3ECF8E?logo=supabase&logoColor=white" />
+  <img alt="Android" src="https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white" />
+  <img alt="Offline-First PIN + Sync Queue" src="https://img.shields.io/badge/offline-Device%20PIN%20%2B%20Sync%20Queue-5E54E8" />
+  <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/pebble_brand_banner.png" width="760" alt="Pebble Light and Dark splash screens and launcher icon" />
 </p>
 
 ---
+
+**Pebble.** is named after the quiet ritual of stacking river stones — small daily habits that compound without guilt or clutter. The app runs offline-first on Android with a device-bound 4-digit PIN, syncs privately to Supabase Postgres behind strict Row-Level Security, and pairs custom 60 fps canvas artwork with native low-latency acoustic chimes.
+
+## Why
+
+Most mobile habit trackers either lock out completely without Wi-Fi or keep all data trapped locally with no cloud backup. Pebble. combines both cleanly across three layers:
+
+1. **Offline-first by default.** Habit creation, multi-count check-offs, edits, and deletes update the UI in 0 ms, persist to a per-user local snapshot cache, and queue mutations automatically until connectivity returns.
+2. **Device-bound PIN lock.** New accounts register once with email, password, and a 4-digit PIN. Each install binds the salted SHA-256 PIN hash to a private local device secret — unlocking works identically online and offline on this phone, and refuses to open on any other device.
+3. **Zero unnecessary dependencies.** Built on Flutter's native `ChangeNotifier` + `ListenableBuilder`, custom `CustomPainter` animations, and native Android `SoundPool`, `ConnectivityManager`, and `AppWidgetProvider` channels instead of heavy third-party wrappers.
 
 ## Features
 
-- **Animated Zen Pebbles Identity & Launch Splash** — Custom 60 fps Flutter Canvas **Zen Stacked Pebbles** with a sprouting mint leaf, spring-animated opening splash (Light `#F7F6FC` & Dark `#111021`), matching Android 12+ native splash & launcher icon, and live interactive progress cairn on Today.
-- **Device-Bound 4-Digit PIN Login (Online & Offline)** — Create an account with Email + Password + 4-digit PIN; every install binds its salted SHA-256 PIN hash to a local device secret so your PIN unlocks **only on this phone** (online with live Supabase sync, or offline via local cache & sync queue) and automatically locks on cold launch.
-- **Instant Optimistic Habit Creation & Offline Auto-Sync** — Onboarding batch selection and daily check-offs update the UI in 0 ms, persist locally in `SharedPreferences`, and sync via a single multi-row Supabase insert (or queue automatically until Wi-Fi returns).
-- **Global Animated Connectivity Indicator** — Live Android `ConnectivityManager.NetworkCallback` stream drives a frosted-glass animated pill across every screen when offline, syncing, or back online.
-- **Cozy Native Sound Effects & Settings Toggle** — Four custom synthesized acoustic pebble/kalimba chimes (`open`, `add`, `check`, `complete`) played via zero-dependency Android `SoundPool`, with a one-tap **Sounds & effects** toggle in Profile.
-- **Atmospheric Gradients, Shimmer & Spring Motion** — Multi-stop Lavender Cloud & Midnight Indigo aurora backdrops, luminous gradient cards & primary buttons, sweeping shimmer loading skeletons across Today/Habits/Insights, and tactile spring press-scale.
-- **Insights, Calendar & Schedule-Aware Streaks** — `Last 7 days` / `Last 30 days` capsule bar chart, interactive monthly completion calendar, and schedule-aware streaks where rest days never break momentum.
-- **Daily Local Reminders & Native Kotlin Home Widget** — Per-habit `HH:mm` reminders via `flutter_local_notifications` (with Android R8 keep rules) plus a native Kotlin `AppWidgetProvider` synced via `MethodChannel`.
+**Daily tracking & insights**
+- Interactive 7-day calendar strip (`WeekStrip`) with daily completion dots and single-tap day switching.
+- Live **Daily progress** hero banner with sweeping shimmer progress bar and an interactive `AnimatedPebbleProgressCairn` whose stones progressively illuminate (`0%` → `50%` → `100%`) and bloom a mint leaf at 100%.
+- Single-tap and multi-count habits (for example `0 / 6 glasses`), `Hide done` toggle, and first-run starter habit picker (`HabitPickerOnboarding`) with 0 ms optimistic batch creation.
+- **Habits** library with Active / Archived segmentation, 5 cohesive category tones, custom target days (Daily, Weekdays, or Mon–Sun), and per-habit `HH:mm` daily reminders.
+- **Insights** tab with `Last 7 days` / `Last 30 days` capsule bar chart, interactive monthly completion heatmap calendar, and schedule-aware streak math where scheduled rest days never break an active streak.
 
----
+**Offline & security**
+- Device-bound 4-digit PIN vault (`PinCrypto`: 32-byte per-install `device_secret` + 16-byte random salt + 2,048-round stretched SHA-256 + constant-time verification).
+- Cold-launch PIN gate (`authController.initialize()` before `runApp`) with 4 visual PIN boxes, auto-unlock on the 4th digit, and shake + haptic error feedback on wrong PIN.
+- **Lock app** in Profile locks back to the PIN screen without revoking the device's Supabase session, while **Sign out & unlink this device** clears the local PIN and revokes the cloud session.
+- Persistent per-user offline write queue (`PrefsOfflineSyncQueue`) with operation coalescing, `local-*` → server UUID remapping on reconnect, and automatic fallback on network drops, `12 s` timeouts, or expired JWTs.
+- Email verification & deep-link password reset (`happits://login-callback` → `UpdatePasswordScreen`) with strong-password rules.
+
+**Polish & platform**
+- **Lavender Cloud** (`#F7F6FC`) & **Midnight Indigo** (`#111021`) themes with atmospheric gradient backdrops (`PebbleBackdrop`), luminous gradient cards, floating frosted-glass 4-tab dock (`GlassTabBar`), and spring press-scale buttons (`PebbleTapScale`, `PebbleGradientButton`).
+- Custom 60 fps opening splash animation (`PebbleLaunchSplashOverlay`) paired with native Android 12+ Light/Dark splash drawables (`values-v31` / `values-night-v31`).
+- Diagonal sweeping shimmer skeletons (`SkeletonBox`, `ShimmerHabitCard`) across Today, Habits, and Insights.
+- Global frosted-glass animated connectivity pill (`GlobalConnectivityOverlay`) driven by Android's `ConnectivityManager.NetworkCallback` across every screen (Offline → Syncing → Back online).
+- 4 custom synthesized cozy acoustic chimes (`pebble_open`, `pebble_add`, `pebble_check`, `pebble_complete`) played via native Android `SoundPool`, with a persisted **Sounds & effects** toggle in Profile.
+- Native Kotlin Android Home Screen Widget (`HappitsWidgetProvider`) showing today's progress bar, remaining habits, and a `+` quick-add launch action in both Light and Dark mode.
+
+## Splash & Brand Previews
+
+| Light Mode Splash (`#F7F6FC`) | Dark Mode Splash (`#111021`) | Launcher Icon |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/01_splash_light.png" width="210" alt="Pebble light splash screen" /> | <img src="docs/screenshots/02_splash_dark.png" width="210" alt="Pebble dark splash screen" /> | <img src="docs/brand/pebble-logo.png" width="160" alt="Pebble launcher icon" /> |
+
+## Tech stack
+
+| Area | Choice |
+| --- | --- |
+| App | Flutter `3.38.7` · Dart `3.10.7` · Material 3 · built-in `ChangeNotifier` + `ListenableBuilder` |
+| Backend | Supabase Auth (Email/Password + PKCE deep-link recovery) · Supabase Postgres with Row-Level Security |
+| Security | `crypto` (salted 2,048-round SHA-256 + device secret) · compile-time `--dart-define-from-file` · git-ignored signing |
+| Offline storage | `shared_preferences` (scoped per-user habit snapshot cache, coalesced sync outbox, PIN vault, preferences) |
+| Audio & haptics | Native Android `SoundPool` (`USAGE_ASSISTANCE_SONIFICATION`) + `HapticFeedback` via `MethodChannel` |
+| Connectivity | Native Android `ConnectivityManager.NetworkCallback` streamed over `EventChannel` |
+| Notifications | `flutter_local_notifications` + `timezone` (lazy-initialized only when a reminder is set) + R8 ProGuard keep rules |
+| Home widget | Native Kotlin `AppWidgetProvider` synced over `MethodChannel` (`com.happits.happits/widget`) |
+| Typography | Bundled offline **Nunito** (`400`–`900`, SIL Open Font License) |
 
 ## Architecture
 
-Pebble. uses Flutter's built-in `ChangeNotifier` + `ListenableBuilder` over clean abstract repository & service interfaces — zero third-party state-management bloat and straightforward unit/widget testing.
+```text
+lib/
+├── main.dart                         # Supabase init, Theme/Sound/Auth pre-init, DI wiring
+├── app.dart                          # Root router + GlobalConnectivityOverlay + PebbleLaunchSplashOverlay
+├── core/
+│   ├── config/app_config.dart        # Compile-time --dart-define Supabase config
+│   ├── services/
+│   │   ├── connectivity_service.dart # EventChannel live online/offline stream + banner phases
+│   │   ├── habit_cache.dart          # Per-user local habit & log snapshot cache
+│   │   ├── home_widget_service.dart  # MethodChannel bridge to Kotlin AppWidgetProvider
+│   │   ├── offline_sync_queue.dart   # Persistent outbox with coalescing & local-ID replay
+│   │   ├── pin_vault.dart            # Device-bound salted SHA-256 PIN crypto & vault
+│   │   ├── reminder_service.dart     # Lazy local daily notification scheduler
+│   │   └── sound_effects_service.dart# MethodChannel SoundPool player + mute toggle controller
+│   ├── theme/                        # Lavender Cloud & Midnight Indigo tokens (AppPalette, AppTheme)
+│   └── utils/date_utils.dart         # Normalized local-date keys & weekday formatting
+├── data/
+│   ├── models/                       # Habit, HabitDraft, HabitLog, UserProfile
+│   └── repositories/                 # Abstract interfaces + 12s-timeout Supabase implementations
+├── state/
+│   ├── app_controllers.dart          # AuthController, HabitController, ThemeController
+│   └── streak_calculator.dart        # Pure schedule-aware streak & consistency math
+├── shared/widgets/                   # PebbleCairnPainter, PebbleBackdrop, PebbleGradientButton, SkeletonBox, Glass overlay
+└── features/
+    ├── auth/                         # 4-box PIN unlock, Create account, Link email, Setup checklist, Password reset
+    ├── onboarding/                   # First-run starter habit picker (optimistic batch save)
+    ├── shell/                        # HomeShell + floating frosted-glass 4-tab dock
+    ├── today/                        # WeekStrip, interactive Pebble progress banner, HabitTile
+    ├── habits/                       # Active/Archived habits library + Create/Edit modal sheet
+    ├── insights/                     # 7d/30d capsule bar chart + interactive monthly heatmap calendar
+    └── profile/                      # Display name, Device PIN, Cloud sync card, Sounds toggle, Theme, Lock/Unlink
+```
 
 ```mermaid
 flowchart LR
-  UI["Screens & Widgets<br/>(Auth/PIN, Today, Habits, Insights, Profile)"]
-  Ctrl["State Controllers<br/>(Auth, Habit, Theme, Connectivity, SoundEffects)"]
-  Repo["Repositories & Local Vaults<br/>(AuthRepo, HabitRepo, PinVault, SyncQueue, HabitCache)"]
-  Supa["Supabase Auth + Postgres<br/>(RLS + Migrations)"]
-  Native["Native Android Channels<br/>(SoundPool, NetworkCallback, AppWidget)"]
+  UI["Flutter UI<br/>(PIN / Today / Habits / Insights / Profile)"]
+  Ctrl["Controllers<br/>(Auth · Habit · Connectivity · Sound · Theme)"]
+  Local["On-Device Vaults<br/>(PinVault · HabitCache · SyncQueue)"]
+  Native["Android Channels<br/>(SoundPool · NetworkCallback · AppWidget)"]
+  RLS["Supabase Auth &amp; RLS<br/>(auth.uid() = user_id)"]
+  DB[("Postgres<br/>profiles · habits · habit_logs")]
 
   UI --> Ctrl
-  Ctrl --> Repo
-  Repo --> Supa
+  Ctrl <--> Local
   Ctrl --> Native
-  Ctrl --> Notif["Local Notifications"]
+  Ctrl -- "JWT + 12s timeout" --> RLS
+  RLS --> DB
 ```
 
-### Database & Security (Supabase Postgres)
+### Security & Threat Model
 
-Schema migrations live in [`supabase/migrations/`](supabase/migrations/) and a single-file clean restore lives in [`supabase/backup/happits_schema_backup.sql`](supabase/backup/happits_schema_backup.sql):
+| Threat | Blocked by |
+| --- | --- |
+| Cross-user read or write on habits/logs/profiles | Postgres RLS `to authenticated` using `(select auth.uid()) = user_id` / `id` on every table |
+| Reusing a user's 4-digit PIN on another phone | Per-install 32-byte `device_secret` mixed into 2,048-round salted SHA-256; PIN hashes never sync across devices |
+| Cold-launch exposure of private habits | `await authController.initialize()` locks to the 4-box PIN screen before `runApp` renders the first frame |
+| Raw Supabase hostnames or SQL errors leaking in UI | `isNetworkError` and `isRlsOrAuthSessionError` intercept transport/RLS errors before display and fall back to local queue |
+| Leaked API keys or signing credentials in Git | `.env.json`, `android/key.properties`, `*.jks`, and `*.keystore` are git-ignored; credentials injected via `--dart-define-from-file` |
+| `SECURITY DEFINER` search-path hijacking | Trigger functions lock `set search_path = ''` and revoke public execution; passes Supabase DB security advisor with 0 DB/RLS warnings |
 
-| Table | Purpose | Security |
-| --- | --- | --- |
-| `public.profiles` | User email & display name (auto-created and synced via `auth.users` triggers) | RLS `to authenticated` using `(select auth.uid()) = id` |
-| `public.habits` | Title, cue, icon/color tokens, schedule days, target count, `reminder_time` | RLS `to authenticated` using `(select auth.uid()) = user_id` |
-| `public.habit_logs` | Daily check-in counts with `unique (habit_id, completed_on)` | RLS `to authenticated` using `(select auth.uid()) = user_id` |
+## Getting started
 
-All trigger functions lock `search_path = ''`, revoke public execution on `SECURITY DEFINER` triggers, and pass Supabase's database security advisor with **0 database/RLS warnings**.
+### 1. Supabase project (one time)
 
----
+1. Create a free project in [Supabase](https://supabase.com).
+2. In **SQL Editor**, run the 4 migrations in [`supabase/migrations/`](supabase/migrations/) in order — or restore the entire schema in one step using [`supabase/backup/happits_schema_backup.sql`](supabase/backup/happits_schema_backup.sql).
+3. In **Authentication → URL Configuration**, add `happits://login-callback` to **Redirect URLs** so email verification and password reset links reopen Pebble. on Android.
+4. In **Project Settings → API**, copy your **Project URL** and **Publishable key**.
 
-## Getting Started
+> **Why is the Supabase publishable key safe on the client?** Supabase's publishable/anon key only identifies your project; every table enforces Postgres Row-Level Security (`auth.uid() = user_id`), so unauthenticated clients cannot read or modify any user's rows. Even so, Pebble. keeps your credentials out of Git in `.env.json`.
 
-### 1. Configure Supabase
+### 2. Local config & run
 
-1. Create a Supabase project.
-2. Run the SQL migrations in [`supabase/migrations/`](supabase/migrations/) in order — or restore the entire schema in one step using [`supabase/backup/happits_schema_backup.sql`](supabase/backup/happits_schema_backup.sql).
-3. In **Supabase Dashboard → Authentication → URL Configuration**, add `happits://login-callback` to **Redirect URLs** so email verification and password reset links reopen the app on Android.
-4. Copy `.env.example.json` to `.env.json` (git-ignored) and fill in your credentials:
+Copy `.env.example.json` to `.env.json` (git-ignored):
 
 ```json
 {
@@ -73,27 +162,87 @@ All trigger functions lock `search_path = ''`, revoke public execution on `SECUR
 }
 ```
 
-> **Cloning without keys?** Running `flutter run` or `flutter build apk --debug` without `.env.json` builds cleanly and opens the built-in Supabase Setup Checklist screen.
+Then install dependencies and launch on a connected Android device or emulator:
 
-### 2. Run & Verify
-
-```bash
+```powershell
 flutter pub get
-flutter analyze --fatal-infos
-flutter test
 flutter run --dart-define-from-file=.env.json
 ```
 
-### 3. Build Release APK
+> **Running without `.env.json`:** Building or launching without `--dart-define-from-file` compiles cleanly and opens the built-in **Connect your Supabase project** setup checklist screen (verified automatically by GitHub Actions CI).
 
-For Play Store / signed release builds, copy `android/key.properties.example` to `android/key.properties` (git-ignored) and point it at your `.jks` keystore. Without `key.properties`, Gradle falls back cleanly to debug signing for local testing.
+### 3. Release signing & APK
 
-```bash
+For signed release builds, copy `android/key.properties.example` to `android/key.properties` (git-ignored) and point it at your `.jks` keystore. Without `key.properties`, Gradle falls back cleanly to debug signing for local phone testing.
+
+```powershell
 flutter build apk --release --dart-define-from-file=.env.json
 ```
 
----
+### 4. Harden (recommended before production)
+
+- In Supabase Dashboard → **Authentication → Settings**, enable **Leaked Password Protection** (HaveIBeenPwned checks).
+- Keep **Email confirmations** enabled for production users.
+
+## Testing
+
+```powershell
+flutter analyze --fatal-infos
+flutter test -r compact
+flutter build apk --debug
+```
+
+All 20 automated tests run in ~5 seconds with zero network calls across 4 suites:
+- [`test/streak_calculator_test.dart`](test/streak_calculator_test.dart) — schedule-aware streak math, rest-day immunity, and multi-count completion thresholds.
+- [`test/habit_controller_test.dart`](test/habit_controller_test.dart) — optimistic check-off rollback, offline cache hydration, home widget updates, and reminder scheduling/parsing.
+- [`test/pin_and_offline_sync_test.dart`](test/pin_and_offline_sync_test.dart) — salted device-bound PIN verification, cross-device PIN rejection, hostname non-leak, offline queue + UUID remapping on reconnect, RLS 42501 local-queue guard, optimistic batch insert, and sound mute toggle.
+- [`test/widget_test.dart`](test/widget_test.dart) — Setup screen without keys, opening splash animation transition, link-email + 4-box PIN lock/unlock flow, strong password & PIN validation, global animated offline pill, and password recovery deep-link routing.
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) pins Flutter `3.38.7` and runs `pub get`, `analyze --fatal-infos`, `test`, and `build apk --debug` on every push and pull request.
+
+## Data model
+
+### Supabase Postgres
+
+| Table | Key | Columns & RLS Scope |
+| --- | --- | --- |
+| `public.profiles` | `id` (`uuid`, FK `auth.users`) | `email`, `display_name`, `pin_hash`, `pin_salt`, `created_at`, `updated_at` · RLS: `(select auth.uid()) = id` |
+| `public.habits` | `id` (`uuid`) | `user_id`, `title`, `description`, `icon_key`, `color_key`, `frequency_type`, `target_days` (`int[]`), `target_count`, `reminder_time` (`HH:mm`), `is_archived`, `sort_order`, `created_at` · RLS: `(select auth.uid()) = user_id` |
+| `public.habit_logs` | `id` (`uuid`) · `unique (habit_id, completed_on)` | `habit_id` (FK `habits` cascade), `user_id`, `completed_on` (`date`), `count`, `created_at` · RLS: `(select auth.uid()) = user_id` |
+
+### On-Device Local Storage (`SharedPreferences`)
+
+| Key | Purpose |
+| --- | --- |
+| `pebble_device_secret_v1` | Random 32-byte per-install secret used to bind 4-digit PIN hashes strictly to this device |
+| `happits_pin_vault_v1` | Saved device-bound PIN records (`userId`, `email`, `displayName`, `pinSalt`, `pinHash`, `deviceBound`) |
+| `happits_cache_v1_<uid>` | Per-user offline snapshot of habits & logs |
+| `happits_outbox_v1_<uid>` | Coalesced pending offline mutations (`createHabit`, `updateHabit`, `deleteHabit`, `setLogCount`) |
+| `happits_theme_mode` | Selected theme mode (`system` / `light` / `dark`) |
+| `pebble_sounds_enabled_v1` | Persisted **Sounds & effects** toggle (`true` / `false`) |
+
+## Backups & migrations
+
+Migrations are tracked sequentially under [`supabase/migrations/`](supabase/migrations/):
+
+1. [`20261218000000_init_happits.sql`](supabase/migrations/20261218000000_init_happits.sql) — core tables, indexes, RLS policies, and `auth.users` signup trigger.
+2. [`20261218010000_add_habit_reminder_time.sql`](supabase/migrations/20261218010000_add_habit_reminder_time.sql) — `reminder_time` column (`HH:mm` check constraint).
+3. [`20261218020000_add_profile_email.sql`](supabase/migrations/20261218020000_add_profile_email.sql) — `profiles.email` column + trigger sync on email updates.
+4. [`20261218030000_add_profile_pin_hash.sql`](supabase/migrations/20261218030000_add_profile_pin_hash.sql) — optional salted PIN columns on `profiles`.
+
+A clean, consolidated single-file schema backup is kept at [`supabase/backup/happits_schema_backup.sql`](supabase/backup/happits_schema_backup.sql) for one-step restoration on a fresh Supabase project.
+
+## Known limits
+
+- **Single active Supabase session per device:** While the local PIN vault can store multiple accounts on one phone, Supabase Flutter persists one active refresh token at a time; switching to a second email via PIN operates cleanly in local cache/queue mode until linked online via **Profile → Cloud sync → Link**.
+- **Android-first native channels:** `SoundPool` chimes, `ConnectivityManager.NetworkCallback`, and `AppWidgetProvider` are implemented in Kotlin for Android; on iOS/Web/Desktop they degrade silently to safe no-ops.
+- **Local secret storage:** `pebble_device_secret_v1` is stored in app-private Android `SharedPreferences` (sandboxed per UID on non-rooted devices) rather than hardware Android Keystore (`flutter_secure_storage`) to keep dependencies minimal; upgrading to Keystore is a drop-in change in `PinVault`.
+- **Android package ID:** Retained `com.happits.happits` and deep-link scheme `happits://login-callback` under the hood so existing installs and Supabase redirect URLs stay compatible after rebranding to **Pebble.**.
+
+## Brand
+
+Pebble.'s Zen Stacked Pebbles emblem, Lavender Cloud & Midnight Indigo color tokens, typography scale, motion timings, and acoustic chime specifications are documented in [`docs/BRAND.md`](docs/BRAND.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+[MIT](LICENSE) © 2026 Ammar Yasser
