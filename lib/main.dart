@@ -57,6 +57,7 @@ Future<void> main() async {
     homeWidget: const MethodChannelHomeWidgetService(),
     syncQueue: PrefsOfflineSyncQueue(),
     connectivity: connectivityController,
+    hasLiveAuthSession: () => authController.hasLiveSupabaseSession,
   );
 
   runApp(

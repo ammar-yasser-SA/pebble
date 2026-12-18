@@ -37,9 +37,28 @@ bool isNetworkError(Object error) {
       msg.contains('timed out');
 }
 
+/// Detects Postgres RLS / missing JWT errors (`42501`, `PGRST301`, expired token)
+/// so local-PIN writes safely queue on-device instead of showing raw SQL errors.
+bool isRlsOrAuthSessionError(Object error) {
+  if (error is PostgrestException) {
+    final code = error.code ?? '';
+    if (code == '42501' || code == 'PGRST301' || code == 'PGRST302') {
+      return true;
+    }
+    final msg = error.message.toLowerCase();
+    if (msg.contains('row-level security') || msg.contains('jwt')) {
+      return true;
+    }
+  }
+  return false;
+}
+
 String friendlyErrorMessage(Object error) {
   if (isNetworkError(error)) {
     return 'No internet connection. Turn on Wi-Fi, or unlock your saved account with your 4-digit PIN.';
+  }
+  if (isRlsOrAuthSessionError(error)) {
+    return 'Cloud session needs a quick re-link. Your habits stay saved locally on this device.';
   }
   if (error is AuthException) {
     final msg = error.message.trim();
@@ -144,6 +163,11 @@ class AuthController extends ChangeNotifier {
   bool get isBusy => _busy;
   bool get needsPasswordReset => _needsPasswordReset;
   bool get isOfflineSession => _isOfflineSession;
+  bool get hasLiveSupabaseSession =>
+      _repo.currentUser != null &&
+      !_isOfflineSession &&
+      _user != null &&
+      _repo.currentUser!.id == _user!.id;
   List<SavedPinRecord> get savedPinAccounts => _savedPinAccounts;
   bool get hasSavedPinAccounts => _savedPinAccounts.isNotEmpty;
   String? get error => _error;
@@ -522,11 +546,13 @@ class HabitController extends ChangeNotifier {
     HomeWidgetService? homeWidget,
     OfflineSyncQueue? syncQueue,
     ConnectivityController? connectivity,
+    bool Function()? hasLiveAuthSession,
   })  : _reminders = reminders ?? const NoopReminderService(),
         _cache = cache ?? const NoopHabitCache(),
         _homeWidget = homeWidget ?? const NoopHomeWidgetService(),
         _syncQueue = syncQueue ?? MemoryOfflineSyncQueue(),
-        _connectivity = connectivity;
+        _connectivity = connectivity,
+        _hasLiveAuthSession = hasLiveAuthSession;
 
   final HabitRepository _repo;
   final ReminderService _reminders;
@@ -534,6 +560,14 @@ class HabitController extends ChangeNotifier {
   final HomeWidgetService _homeWidget;
   final OfflineSyncQueue _syncQueue;
   final ConnectivityController? _connectivity;
+  final bool Function()? _hasLiveAuthSession;
+
+  /// True when either the device is offline OR the user unlocked locally with
+  /// their device PIN without an active Supabase JWT (so writes must queue locally
+  /// rather than hitting Supabase RLS).
+  bool get _shouldQueueLocally =>
+      (_connectivity != null && !_connectivity.isOnline) ||
+      (_hasLiveAuthSession != null && !_hasLiveAuthSession());
 
   List<Habit> _habits = const [];
   List<HabitLog> _logs = const [];
@@ -629,7 +663,7 @@ class HabitController extends ChangeNotifier {
     }
     notifyListeners();
 
-    if (_connectivity != null && !_connectivity.isOnline) {
+    if (_shouldQueueLocally) {
       _isOffline = true;
       _loadedOnce = true;
       _loading = false;
@@ -687,7 +721,7 @@ class HabitController extends ChangeNotifier {
   /// Returns the number of synced operations.
   Future<int> syncPendingChanges({bool refreshAfter = true}) async {
     final uid = _activeUserId;
-    if (uid == null || _syncing) return 0;
+    if (uid == null || _syncing || _shouldQueueLocally) return 0;
     final ops = await _syncQueue.load(uid);
     if (ops.isEmpty) {
       _isOffline = false;
@@ -883,9 +917,7 @@ class HabitController extends ChangeNotifier {
     _logs = updated;
     notifyListeners();
 
-    final offlineNow =
-        (_connectivity != null && !_connectivity.isOnline) ||
-            habitId.startsWith('local-');
+    final offlineNow = _shouldQueueLocally || habitId.startsWith('local-');
     if (offlineNow) {
       await _queueLogOffline(
         userId: userId,
@@ -913,8 +945,8 @@ class HabitController extends ChangeNotifier {
       notifyListeners();
       return null;
     } catch (e) {
-      if (isNetworkError(e)) {
-        _connectivity?.markOfflineFromError();
+      if (isNetworkError(e) || isRlsOrAuthSessionError(e)) {
+        if (isNetworkError(e)) _connectivity?.markOfflineFromError();
         await _queueLogOffline(
           userId: userId,
           habitId: habitId,
@@ -955,9 +987,8 @@ class HabitController extends ChangeNotifier {
 
   Future<String?> createHabit(HabitDraft draft, {required String userId}) async {
     _activeUserId = userId;
-    final offlineNow = _connectivity != null && !_connectivity.isOnline;
 
-    if (offlineNow) {
+    if (_shouldQueueLocally) {
       await _createHabitOffline(draft, userId: userId);
       return null;
     }
@@ -970,8 +1001,8 @@ class HabitController extends ChangeNotifier {
       notifyListeners();
       return null;
     } catch (e) {
-      if (isNetworkError(e)) {
-        _connectivity?.markOfflineFromError();
+      if (isNetworkError(e) || isRlsOrAuthSessionError(e)) {
+        if (isNetworkError(e)) _connectivity?.markOfflineFromError();
         await _createHabitOffline(draft, userId: userId);
         return null;
       }
@@ -1025,9 +1056,7 @@ class HabitController extends ChangeNotifier {
 
   Future<String?> updateHabit(Habit habit) async {
     final uid = _activeUserId ?? habit.userId;
-    final offlineNow =
-        (_connectivity != null && !_connectivity.isOnline) ||
-            habit.id.startsWith('local-');
+    final offlineNow = _shouldQueueLocally || habit.id.startsWith('local-');
     if (offlineNow) {
       await _updateHabitOffline(habit, userId: uid);
       return null;
@@ -1041,8 +1070,8 @@ class HabitController extends ChangeNotifier {
       notifyListeners();
       return null;
     } catch (e) {
-      if (isNetworkError(e)) {
-        _connectivity?.markOfflineFromError();
+      if (isNetworkError(e) || isRlsOrAuthSessionError(e)) {
+        if (isNetworkError(e)) _connectivity?.markOfflineFromError();
         await _updateHabitOffline(habit, userId: uid);
         return null;
       }
@@ -1082,9 +1111,7 @@ class HabitController extends ChangeNotifier {
     notifyListeners();
 
     final uid = _activeUserId;
-    final offlineNow =
-        (_connectivity != null && !_connectivity.isOnline) ||
-            habitId.startsWith('local-');
+    final offlineNow = _shouldQueueLocally || habitId.startsWith('local-');
     if (offlineNow && uid != null) {
       await _deleteHabitOffline(habitId, userId: uid);
       return null;
@@ -1096,8 +1123,8 @@ class HabitController extends ChangeNotifier {
       unawaited(_persistAndPushWidget());
       return null;
     } catch (e) {
-      if (isNetworkError(e) && uid != null) {
-        _connectivity?.markOfflineFromError();
+      if ((isNetworkError(e) || isRlsOrAuthSessionError(e)) && uid != null) {
+        if (isNetworkError(e)) _connectivity?.markOfflineFromError();
         await _deleteHabitOffline(habitId, userId: uid);
         return null;
       }

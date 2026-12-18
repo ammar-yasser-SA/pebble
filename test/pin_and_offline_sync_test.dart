@@ -288,5 +288,44 @@ void main() {
       expect(repo.remoteLogs.first.habitId, repo.remoteHabits.first.id);
       expect(repo.remoteLogs.first.count, 1);
     });
+
+    test(
+        'queues locally instead of hitting Supabase RLS when unlocked via PIN without live JWT',
+        () async {
+      var hasLiveJwt = false;
+      final net = StaticConnectivityService(initialOnline: true);
+      final repo = _SyncTestHabitRepo();
+      final queue = MemoryOfflineSyncQueue();
+      final conn = ConnectivityController(net);
+      final hc = HabitController(
+        repo,
+        cache: const NoopHabitCache(),
+        syncQueue: queue,
+        connectivity: conn,
+        hasLiveAuthSession: () => hasLiveJwt,
+      );
+      addTearDown(() {
+        hc.dispose();
+        conn.dispose();
+        net.dispose();
+      });
+
+      // Online, but unlocked via local PIN without a Supabase JWT -> must NOT call remote!
+      final err = await hc.createHabit(
+        const HabitDraft(title: 'Drink water'),
+        userId: 'u-local-pin',
+      );
+      expect(err, isNull);
+      expect(hc.activeHabits.length, 1);
+      expect(hc.pendingSyncCount, 1);
+      expect(repo.remoteHabits, isEmpty);
+
+      // Once cloud session is linked again, sync pushes cleanly to Supabase
+      hasLiveJwt = true;
+      await hc.syncPendingChanges(refreshAfter: false);
+      expect(hc.pendingSyncCount, 0);
+      expect(repo.remoteHabits.length, 1);
+      expect(repo.remoteHabits.first.title, 'Drink water');
+    });
   });
 }
