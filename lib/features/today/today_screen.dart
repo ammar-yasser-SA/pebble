@@ -5,6 +5,7 @@ import '../../core/utils/date_utils.dart';
 import '../../data/models/habit.dart';
 import '../../shared/widgets/botanical_card.dart';
 import '../../shared/widgets/pebble_artwork.dart';
+import '../../shared/widgets/pebble_motion.dart';
 import '../../shared/widgets/skeleton_box.dart';
 import '../../state/app_controllers.dart';
 import '../habits/habit_editor_sheet.dart';
@@ -237,21 +238,54 @@ class _TodayScreenState extends State<TodayScreen> {
                             Semantics(
                               button: true,
                               label: 'Add habit',
-                              child: Material(
-                                color: Theme.of(context).colorScheme.primary,
-                                shape: const CircleBorder(),
-                                child: InkWell(
-                                  onTap: () => widget.onCreateHabit(),
-                                  customBorder: const CircleBorder(),
-                                  child: SizedBox(
-                                    width: 44,
-                                    height: 44,
-                                    child: Icon(
-                                      Icons.add_rounded,
-                                      size: 22,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onPrimary,
+                              child: PebbleTapScale(
+                                pressedScale: 0.90,
+                                haptic: true,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? const [
+                                              Color(0xFF7269F7),
+                                              Color(0xFFA59EFF),
+                                            ]
+                                          : const [
+                                              Color(0xFF1E1B3A),
+                                              Color(0xFF5E54E8),
+                                            ],
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: AppPalette.blossomDeep
+                                            .withValues(alpha: 0.30),
+                                        blurRadius: 14,
+                                        offset: const Offset(0, 5),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Material(
+                                    type: MaterialType.transparency,
+                                    shape: const CircleBorder(),
+                                    child: InkWell(
+                                      onTap: () => widget.onCreateHabit(),
+                                      customBorder: const CircleBorder(),
+                                      child: SizedBox(
+                                        width: 44,
+                                        height: 44,
+                                        child: Icon(
+                                          Icons.add_rounded,
+                                          size: 22,
+                                          color: Theme.of(context)
+                                                      .brightness ==
+                                                  Brightness.dark
+                                              ? AppPalette.darkCanvas
+                                              : Colors.white,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -379,14 +413,35 @@ class _MascotProgressBanner extends StatelessWidget {
     final pct = (ratio * 100).round();
     final allDone = total > 0 && completed == total;
 
-    final bannerBg = allDone ? colors.sageWash : colors.blossomWash;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final accentColor = allDone ? colors.sageInk : colors.blossomInk;
+    final gradientColors = allDone
+        ? (isDark
+            ? const [Color(0xFF1A3A35), Color(0xFF14262B)]
+            : const [Color(0xFFE6FAF3), Color(0xFFD2F3E8)])
+        : (isDark
+            ? const [Color(0xFF2E2A5E), Color(0xFF1D1B3B)]
+            : const [Color(0xFFF3F1FE), Color(0xFFE4E0FC)]);
 
     return Container(
       decoration: BoxDecoration(
-        color: bannerBg,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: gradientColors,
+        ),
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: colors.border.withValues(alpha: 0.7)),
+        border: Border.all(
+          color: (isDark ? accentColor : colors.border)
+              .withValues(alpha: isDark ? 0.28 : 0.85),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: accentColor.withValues(alpha: isDark ? 0.22 : 0.12),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(

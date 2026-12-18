@@ -5,6 +5,7 @@ import '../../core/services/connectivity_service.dart';
 import '../../core/services/pin_vault.dart';
 import '../../core/theme/app_palette.dart';
 import '../../shared/widgets/mascot_header.dart';
+import '../../shared/widgets/pebble_motion.dart';
 import '../../state/app_controllers.dart';
 
 enum _AuthStep { welcome, credentials }
@@ -210,7 +211,6 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.happitsColors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final disableMotion = MediaQuery.disableAnimationsOf(context);
 
     final listenables = <Listenable>[
@@ -219,23 +219,24 @@ class _AuthScreenState extends State<AuthScreen> {
     ];
 
     return Scaffold(
-      backgroundColor: isDark ? colors.canvas : Colors.white,
-      body: SafeArea(
-        bottom: false,
-        child: ListenableBuilder(
-          listenable: Listenable.merge(listenables),
-          builder: (context, _) {
-            return AnimatedSwitcher(
-              duration: disableMotion
-                  ? Duration.zero
-                  : const Duration(milliseconds: 240),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeOutCubic,
-              child: _step == _AuthStep.welcome
-                  ? _buildWelcome(context, colors)
-                  : _buildCredentials(context, colors),
-            );
-          },
+      body: PebbleBackdrop(
+        child: SafeArea(
+          bottom: false,
+          child: ListenableBuilder(
+            listenable: Listenable.merge(listenables),
+            builder: (context, _) {
+              return AnimatedSwitcher(
+                duration: disableMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 240),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeOutCubic,
+                child: _step == _AuthStep.welcome
+                    ? _buildWelcome(context, colors)
+                    : _buildCredentials(context, colors),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -287,7 +288,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 28),
-                      FilledButton(
+                      PebbleGradientButton(
                         onPressed: () => _openCredentials(
                           mode: (isOffline && hasSavedPin)
                               ? _AuthMode.pin
@@ -308,11 +309,14 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       if (hasSavedPin && !isOffline) ...[
                         const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              _openCredentials(mode: _AuthMode.pin),
-                          icon: const Icon(Icons.pin_outlined, size: 19),
-                          label: const Text('Unlock with 4-digit PIN'),
+                        PebbleTapScale(
+                          haptic: true,
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                _openCredentials(mode: _AuthMode.pin),
+                            icon: const Icon(Icons.pin_outlined, size: 19),
+                            label: const Text('Unlock with 4-digit PIN'),
+                          ),
                         ),
                       ],
                       const SizedBox(height: 18),
@@ -625,7 +629,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                           ],
                           const SizedBox(height: 22),
-                          FilledButton(
+                          PebbleGradientButton(
                             onPressed: auth.isBusy ? null : _submit,
                             child: auth.isBusy
                                 ? SizedBox(
@@ -633,9 +637,10 @@ class _AuthScreenState extends State<AuthScreen> {
                                     height: 20,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2.2,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onPrimary,
+                                      color: Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? AppPalette.darkCanvas
+                                          : Colors.white,
                                     ),
                                   )
                                 : Row(

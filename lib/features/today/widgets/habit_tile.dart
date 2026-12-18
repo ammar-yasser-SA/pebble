@@ -64,8 +64,6 @@ class _HabitTileState extends State<HabitTile> {
       onTap: widget.onTap,
       borderRadius: 22,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      color: colors.surface,
-      borderColor: colors.border,
       child: Row(
         children: [
           Container(
@@ -142,12 +140,31 @@ class _HabitTileState extends State<HabitTile> {
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
+                        gradient: isDone
+                            ? LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Color.lerp(tone.accent, Colors.white, 0.16)!,
+                                  tone.accent,
+                                ],
+                              )
+                            : null,
                         color: isDone
-                            ? tone.accent
+                            ? null
                             : widget.habit.targetCount > 1
                                 ? tone.wash
                                 : Colors.transparent,
                         shape: BoxShape.circle,
+                        boxShadow: isDone
+                            ? [
+                                BoxShadow(
+                                  color: tone.accent.withValues(alpha: 0.32),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ]
+                            : null,
                         border: isDone || widget.habit.targetCount > 1
                             ? null
                             : Border.all(

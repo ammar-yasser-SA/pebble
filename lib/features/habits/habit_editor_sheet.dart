@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../data/models/habit.dart';
+import '../../shared/widgets/pebble_motion.dart';
 
 class HabitEditorResult {
   const HabitEditorResult({
@@ -427,7 +428,7 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
                 ],
               ),
               const SizedBox(height: 24),
-              FilledButton(
+              PebbleGradientButton(
                 onPressed: _save,
                 child: Text(isEditing ? 'Save changes' : 'Add habit'),
               ),

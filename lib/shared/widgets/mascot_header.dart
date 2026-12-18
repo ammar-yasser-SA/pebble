@@ -56,21 +56,10 @@ class MascotStage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.happitsColors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final cairnSize = (height * 0.88).clamp(132.0, 240.0);
 
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: isDark
-              ? [const Color(0xFF0E0D1D), colors.canvas]
-              : [Colors.white, const Color(0xFFF9F8FE)],
-        ),
-      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

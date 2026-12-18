@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_palette.dart';
 import '../../data/models/habit.dart';
 import '../../shared/widgets/botanical_card.dart';
+import '../../shared/widgets/pebble_motion.dart';
 import '../../shared/widgets/skeleton_box.dart';
 import '../../state/app_controllers.dart';
 import 'habit_editor_sheet.dart';
@@ -100,14 +101,20 @@ class _HabitsScreenState extends State<HabitsScreen> {
                       ],
                     ),
                   ),
-                  FilledButton.icon(
+                  PebbleGradientButton(
                     onPressed: () => widget.onCreateHabit(),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    height: 44,
+                    radius: 16,
+                    expand: false,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.add_rounded, size: 18),
+                        SizedBox(width: 6),
+                        Text('New'),
+                      ],
                     ),
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('New'),
                   ),
                 ],
               ),

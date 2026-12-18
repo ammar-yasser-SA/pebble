@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/models/habit.dart';
+import '../../shared/widgets/pebble_motion.dart';
 import '../../state/app_controllers.dart';
 import '../habits/habit_editor_sheet.dart';
 import '../habits/habits_screen.dart';
@@ -94,36 +95,38 @@ class _HomeShellState extends State<HomeShell> {
 
     return Scaffold(
       extendBody: true,
-      body: SafeArea(
-        bottom: false,
-        child: AnimatedSwitcher(
-          duration: disableMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 180),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeOutCubic,
-          child: KeyedSubtree(
-            key: ValueKey(_tabIndex),
-            child: switch (_tabIndex) {
-              0 => TodayScreen(
-                  authController: widget.authController,
-                  habitController: widget.habitController,
-                  onCreateHabit: _openCreateHabit,
-                ),
-              1 => HabitsScreen(
-                  habitController: widget.habitController,
-                  onCreateHabit: _openCreateHabit,
-                ),
-              2 => InsightsScreen(
-                  habitController: widget.habitController,
-                  onOpenDay: (_) => setState(() => _tabIndex = 0),
-                ),
-              _ => ProfileScreen(
-                  authController: widget.authController,
-                  habitController: widget.habitController,
-                  themeController: widget.themeController,
-                ),
-            },
+      body: PebbleBackdrop(
+        child: SafeArea(
+          bottom: false,
+          child: AnimatedSwitcher(
+            duration: disableMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 180),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeOutCubic,
+            child: KeyedSubtree(
+              key: ValueKey(_tabIndex),
+              child: switch (_tabIndex) {
+                0 => TodayScreen(
+                    authController: widget.authController,
+                    habitController: widget.habitController,
+                    onCreateHabit: _openCreateHabit,
+                  ),
+                1 => HabitsScreen(
+                    habitController: widget.habitController,
+                    onCreateHabit: _openCreateHabit,
+                  ),
+                2 => InsightsScreen(
+                    habitController: widget.habitController,
+                    onOpenDay: (_) => setState(() => _tabIndex = 0),
+                  ),
+                _ => ProfileScreen(
+                    authController: widget.authController,
+                    habitController: widget.habitController,
+                    themeController: widget.themeController,
+                  ),
+              },
+            ),
           ),
         ),
       ),

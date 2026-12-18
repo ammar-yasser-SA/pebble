@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_palette.dart';
+import '../../../shared/widgets/pebble_motion.dart';
 
 class GlassTabItem {
   const GlassTabItem({
@@ -63,11 +64,23 @@ class GlassTabBar extends StatelessWidget {
                 height: 70,
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: colors.surface.withValues(alpha: isDark ? 0.78 : 0.86),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: isDark
+                        ? [
+                            const Color(0xFF232145).withValues(alpha: 0.84),
+                            const Color(0xFF17162E).withValues(alpha: 0.90),
+                          ]
+                        : [
+                            Colors.white.withValues(alpha: 0.92),
+                            const Color(0xFFF3F1FD).withValues(alpha: 0.88),
+                          ],
+                  ),
                   borderRadius: BorderRadius.circular(36),
                   border: Border.all(
-                    color: (isDark ? Colors.white : colors.border)
-                        .withValues(alpha: isDark ? 0.12 : 0.85),
+                    color: (isDark ? AppPalette.darkBlossomAccent : colors.border)
+                        .withValues(alpha: isDark ? 0.22 : 0.92),
                   ),
                 ),
                 child: LayoutBuilder(
@@ -84,9 +97,21 @@ class GlassTabBar extends StatelessWidget {
                           width: tabWidth,
                           child: Container(
                             decoration: BoxDecoration(
-                              color: isDark
-                                  ? colors.surfaceMuted.withValues(alpha: 0.92)
-                                  : colors.surfaceMuted.withValues(alpha: 0.88),
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: isDark
+                                    ? [
+                                        const Color(0xFF3A357A)
+                                            .withValues(alpha: 0.90),
+                                        const Color(0xFF282552)
+                                            .withValues(alpha: 0.92),
+                                      ]
+                                    : const [
+                                        Color(0xFFECE9FD),
+                                        Color(0xFFE0DBFC),
+                                      ],
+                              ),
                               borderRadius: BorderRadius.circular(28),
                             ),
                           ),
@@ -149,39 +174,42 @@ class _GlassTabButton extends StatelessWidget {
       button: true,
       selected: selected,
       label: item.label,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedScale(
-              scale: selected ? 1.08 : 0.96,
-              duration: duration,
-              curve: Curves.easeOutCubic,
-              child: Icon(
-                selected ? item.selectedIcon : item.icon,
-                size: 22,
-                color: selected ? activeTint : inactiveColor,
+      child: PebbleTapScale(
+        pressedScale: 0.91,
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedScale(
+                scale: selected ? 1.10 : 0.96,
+                duration: duration,
+                curve: Curves.easeOutBack,
+                child: Icon(
+                  selected ? item.selectedIcon : item.icon,
+                  size: 22,
+                  color: selected ? activeTint : inactiveColor,
+                ),
               ),
-            ),
-            const SizedBox(height: 3),
-            AnimatedDefaultTextStyle(
-              duration: duration,
-              curve: Curves.easeOutCubic,
-              style: (textTheme.bodySmall ?? const TextStyle(fontSize: 11.5))
-                  .copyWith(
-                fontSize: 11.5,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? activeTint : inactiveColor,
+              const SizedBox(height: 3),
+              AnimatedDefaultTextStyle(
+                duration: duration,
+                curve: Curves.easeOutCubic,
+                style: (textTheme.bodySmall ?? const TextStyle(fontSize: 11.5))
+                    .copyWith(
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: selected ? activeTint : inactiveColor,
+                ),
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              child: Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

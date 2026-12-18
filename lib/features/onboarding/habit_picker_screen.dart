@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/theme/app_palette.dart';
 import '../../data/models/habit.dart';
 import '../../shared/widgets/botanical_card.dart';
+import '../../shared/widgets/pebble_motion.dart';
 
 /// Friendly first-run habit picker modeled after the clean circular-select onboarding flow.
 class HabitPickerOnboarding extends StatefulWidget {
@@ -92,7 +93,6 @@ class _HabitPickerOnboardingState extends State<HabitPickerOnboarding> {
     final colors = context.happitsColors;
     final brightness = Theme.of(context).brightness;
     final textTheme = Theme.of(context).textTheme;
-    final primary = Theme.of(context).colorScheme.primary;
     final count = _selectedIndices.length;
 
     return Column(
@@ -142,16 +142,8 @@ class _HabitPickerOnboardingState extends State<HabitPickerOnboarding> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                FilledButton(
+                PebbleGradientButton(
                   onPressed: count == 0 || _saving ? null : _submit,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: count == 0
-                        ? colors.inkMuted.withValues(alpha: 0.45)
-                        : primary,
-                    disabledBackgroundColor:
-                        colors.inkMuted.withValues(alpha: 0.42),
-                    disabledForegroundColor: Colors.white,
-                  ),
                   child: _saving
                       ? const SizedBox(
                           width: 20,
