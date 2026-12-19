@@ -142,7 +142,7 @@ class _OrbStudioFloorShadow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shadowW = orbSize * (0.52 + 0.04 * mass);
+    final shadowW = orbSize * (0.34 + 0.03 * mass);
 
     return IgnorePointer(
       child: Stack(
@@ -175,7 +175,7 @@ class _OrbStudioFloorShadow extends StatelessWidget {
           // Wide, sleek horizontal elliptical studio shadow (scaled circular RadialGradient
           // so it spans full shadowW horizontally instead of collapsing into a small dot)
           Positioned(
-            bottom: orbSize * 0.06 - shadowW * 0.43,
+            bottom: orbSize * 0.14 - shadowW * 0.43,
             child: Transform(
               alignment: Alignment.center,
               transform: Matrix4.diagonal3Values(1.0, 0.14, 1.0),

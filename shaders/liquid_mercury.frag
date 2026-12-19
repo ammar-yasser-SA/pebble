@@ -41,6 +41,7 @@ mat2 rot2(float a) {
 // and a smooth concave waist along the upper-left spine.
 float mapScene(vec3 p) {
   vec3 q = p;
+  q.x += 0.115; // Optical horizontal centering for the fuller upper-right lobe
   q.y -= sin(uTime * 1.25) * 0.032;
 
   // Rotate +36 deg so the bean sweeps cleanly from bottom-left to top-right
@@ -79,8 +80,8 @@ float mapScene(vec3 p) {
   if (uMerge > 0.001 && uMerge < 0.995) {
     float t = clamp(uMerge, 0.0, 1.0);
     float pull = t * t * (3.0 - 2.0 * t);
-    float dropY = mix(-1.14, -0.16, pull);
-    float dropX = mix(0.08, -0.04, pull) + sin(t * 3.14159) * 0.12;
+    float dropY = mix(-1.36, -0.14, pull);
+    float dropX = mix(0.0, -0.04, pull) + sin(t * 3.14159) * 0.10;
     float dropR = mix(0.20, 0.27, sin(t * 3.14159)) * (1.0 - smoothstep(0.76, 1.0, t) * 0.52);
 
     vec3 dp = p - vec3(dropX, dropY, 0.16 * (1.0 - pull));
@@ -152,8 +153,8 @@ void main() {
   vec2 uv = (fragCoord - 0.5 * uSize) / min(uSize.x, uSize.y);
   uv.y = -uv.y;
 
-  vec3 ro = vec3(0.0, 0.0, 2.00);
-  vec3 rd = normalize(vec3(uv * 0.99, -1.0));
+  vec3 ro = vec3(0.0, 0.0, 2.90);
+  vec3 rd = normalize(vec3(uv * 1.10, -1.0));
 
   float t = 0.0;
   bool hit = false;
@@ -164,7 +165,7 @@ void main() {
       hit = true;
       break;
     }
-    if (t > 4.8) break;
+    if (t > 5.8) break;
     t += d;
   }
 
