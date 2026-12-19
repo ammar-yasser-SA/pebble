@@ -18,8 +18,7 @@ class GlassTabItem {
   final IconData selectedIcon;
 }
 
-/// Floating full-pill frosted-glass bottom bar matching the soft reference aesthetic:
-/// translucent blur surface, gliding capsule indicator, and warm blossom-rose active tint.
+/// True Apple Liquid-Glass floating frosted capsule 4-tab dock.
 class GlassTabBar extends StatelessWidget {
   const GlassTabBar({
     super.key,
@@ -35,7 +34,6 @@ class GlassTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.happitsColors;
-    final activeTint = colors.blossomInk;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final disableMotion = MediaQuery.disableAnimationsOf(context);
     final duration =
@@ -44,43 +42,49 @@ class GlassTabBar extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+        padding: const EdgeInsets.fromLTRB(22, 0, 22, 14),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(36),
+            borderRadius: BorderRadius.circular(999),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.36 : 0.08),
-                blurRadius: 26,
-                offset: const Offset(0, 8),
+                color: (isDark ? Colors.black : const Color(0xFF2B3B54))
+                    .withValues(alpha: isDark ? 0.55 : 0.13),
+                blurRadius: 28,
+                offset: const Offset(0, 10),
               ),
             ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(36),
+            borderRadius: BorderRadius.circular(999),
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
               child: Container(
-                height: 70,
-                padding: const EdgeInsets.all(6),
+                height: 64,
+                padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: isDark
                         ? [
-                            const Color(0xFF232145).withValues(alpha: 0.84),
-                            const Color(0xFF17162E).withValues(alpha: 0.90),
+                            Colors.white.withValues(alpha: 0.14),
+                            const Color(0xFF171C26).withValues(alpha: 0.58),
+                            const Color(0xFF0E1118).withValues(alpha: 0.72),
                           ]
                         : [
-                            Colors.white.withValues(alpha: 0.92),
-                            const Color(0xFFF3F1FD).withValues(alpha: 0.88),
+                            Colors.white.withValues(alpha: 0.74),
+                            Colors.white.withValues(alpha: 0.42),
+                            const Color(0xFFE6ECF6).withValues(alpha: 0.54),
                           ],
+                    stops: const [0.0, 0.48, 1.0],
                   ),
-                  borderRadius: BorderRadius.circular(36),
+                  borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: (isDark ? AppPalette.darkBlossomAccent : colors.border)
-                        .withValues(alpha: isDark ? 0.22 : 0.92),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.19)
+                        : Colors.white.withValues(alpha: 0.90),
+                    width: 1.2,
                   ),
                 ),
                 child: LayoutBuilder(
@@ -98,21 +102,26 @@ class GlassTabBar extends StatelessWidget {
                           child: Container(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
                                 colors: isDark
                                     ? [
-                                        const Color(0xFF3A357A)
-                                            .withValues(alpha: 0.90),
-                                        const Color(0xFF282552)
-                                            .withValues(alpha: 0.92),
+                                        Colors.white.withValues(alpha: 0.18),
+                                        Colors.white.withValues(alpha: 0.08),
                                       ]
-                                    : const [
-                                        Color(0xFFECE9FD),
-                                        Color(0xFFE0DBFC),
+                                    : [
+                                        Colors.white.withValues(alpha: 0.88),
+                                        const Color(0xFFDCE5F4)
+                                            .withValues(alpha: 0.65),
                                       ],
                               ),
-                              borderRadius: BorderRadius.circular(28),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.18)
+                                    : Colors.white.withValues(alpha: 0.92),
+                                width: 0.9,
+                              ),
                             ),
                           ),
                         ),
@@ -120,11 +129,11 @@ class GlassTabBar extends StatelessWidget {
                           children: [
                             for (var i = 0; i < items.length; i++)
                               Expanded(
-                                child: _GlassTabButton(
+                                child: _ChromeTabButton(
                                   item: items[i],
                                   selected: i == selectedIndex,
-                                  activeTint: activeTint,
-                                  inactiveColor: colors.ink,
+                                  activeTint: colors.ink,
+                                  inactiveColor: colors.inkMuted,
                                   duration: duration,
                                   onTap: () {
                                     if (i != selectedIndex) {
@@ -149,8 +158,8 @@ class GlassTabBar extends StatelessWidget {
   }
 }
 
-class _GlassTabButton extends StatelessWidget {
-  const _GlassTabButton({
+class _ChromeTabButton extends StatelessWidget {
+  const _ChromeTabButton({
     required this.item,
     required this.selected,
     required this.activeTint,
@@ -175,7 +184,7 @@ class _GlassTabButton extends StatelessWidget {
       selected: selected,
       label: item.label,
       child: PebbleTapScale(
-        pressedScale: 0.91,
+        pressedScale: 0.92,
         child: GestureDetector(
           onTap: onTap,
           behavior: HitTestBehavior.opaque,
@@ -183,23 +192,23 @@ class _GlassTabButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               AnimatedScale(
-                scale: selected ? 1.10 : 0.96,
+                scale: selected ? 1.06 : 0.95,
                 duration: duration,
                 curve: Curves.easeOutBack,
                 child: Icon(
                   selected ? item.selectedIcon : item.icon,
-                  size: 22,
+                  size: 20,
                   color: selected ? activeTint : inactiveColor,
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               AnimatedDefaultTextStyle(
                 duration: duration,
                 curve: Curves.easeOutCubic,
-                style: (textTheme.bodySmall ?? const TextStyle(fontSize: 11.5))
+                style: (textTheme.bodySmall ?? const TextStyle(fontSize: 11))
                     .copyWith(
-                  fontSize: 11.5,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   color: selected ? activeTint : inactiveColor,
                 ),
                 child: Text(

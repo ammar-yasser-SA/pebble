@@ -5,8 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/services/connectivity_service.dart';
 import '../../core/theme/app_palette.dart';
 
-/// Global animated frosted pill rendered smoothly across EVERY screen whenever
-/// Wi-Fi drops, changes queue offline, or connectivity returns and syncs.
+/// Sleek frosted titanium connectivity pill across every screen.
 class GlobalConnectivityOverlay extends StatefulWidget {
   const GlobalConnectivityOverlay({
     super.key,
@@ -31,15 +30,14 @@ class _GlobalConnectivityOverlayState extends State<GlobalConnectivityOverlay>
     super.initState();
     _pulseCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 1600),
     );
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final disableMotion = MediaQuery.disableAnimationsOf(context);
-    if (disableMotion) {
+    if (MediaQuery.disableAnimationsOf(context)) {
       _pulseCtrl.stop();
     } else if (!_pulseCtrl.isAnimating) {
       _pulseCtrl.repeat(reverse: true);
@@ -68,27 +66,22 @@ class _GlobalConnectivityOverlayState extends State<GlobalConnectivityOverlay>
         final isOffline = phase == SyncBannerPhase.offline;
         final isSyncing = phase == SyncBannerPhase.syncing;
 
-        final pillBg = isOffline
-            ? colors.blossomWash.withValues(alpha: isDark ? 0.92 : 0.94)
-            : colors.sageWash.withValues(alpha: isDark ? 0.92 : 0.94);
-        final accent = isOffline ? colors.blossomInk : colors.sageInk;
-
         final pending = widget.controller.pendingSyncCount;
         final synced = widget.controller.lastSyncedCount;
 
         final String message;
         if (isOffline) {
           message = pending > 0
-              ? 'Offline · $pending ${pending == 1 ? 'change' : 'changes'} saved locally'
-              : 'No Wi-Fi · Offline mode active';
+              ? 'Offline · $pending ${pending == 1 ? 'change' : 'changes'} kept safe locally'
+              : 'Offline — your habits stay safe on this phone.';
         } else if (isSyncing) {
           message = pending > 0
-              ? 'Back online · Syncing $pending ${pending == 1 ? 'change' : 'changes'}...'
-              : 'Back online · Reconnecting...';
+              ? 'Back online · Syncing $pending ${pending == 1 ? 'change' : 'changes'}…'
+              : 'Back online · Reconnecting…';
         } else {
           message = synced > 0
               ? 'Back online · Synced $synced ${synced == 1 ? 'change' : 'changes'}'
-              : 'Back online · Everything synced';
+              : 'Back online · All caught up';
         }
 
         return Stack(
@@ -103,7 +96,7 @@ class _GlobalConnectivityOverlayState extends State<GlobalConnectivityOverlay>
                 child: IgnorePointer(
                   ignoring: true,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                     child: AnimatedSlide(
                       offset: visible ? Offset.zero : const Offset(0, -1.4),
                       duration: disableMotion
@@ -117,19 +110,23 @@ class _GlobalConnectivityOverlayState extends State<GlobalConnectivityOverlay>
                             : const Duration(milliseconds: 220),
                         child: Center(
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(999),
                             child: BackdropFilter(
-                              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,
                                   vertical: 9,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: pillBg,
-                                  borderRadius: BorderRadius.circular(24),
+                                  color: colors.surface.withValues(
+                                    alpha: isDark ? 0.88 : 0.94,
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
-                                    color: accent.withValues(alpha: 0.35),
+                                    color: isOffline
+                                        ? colors.accent.withValues(alpha: 0.45)
+                                        : colors.border,
                                   ),
                                 ),
                                 child: Row(
@@ -137,11 +134,11 @@ class _GlobalConnectivityOverlayState extends State<GlobalConnectivityOverlay>
                                   children: [
                                     _AnimatedStatusBadge(
                                       phase: phase,
-                                      accent: accent,
+                                      accent: colors.accent,
                                       controller: _pulseCtrl,
                                       disableMotion: disableMotion,
                                     ),
-                                    const SizedBox(width: 9),
+                                    const SizedBox(width: 8),
                                     Flexible(
                                       child: Text(
                                         message,
@@ -149,7 +146,7 @@ class _GlobalConnectivityOverlayState extends State<GlobalConnectivityOverlay>
                                         overflow: TextOverflow.ellipsis,
                                         style: textTheme.bodySmall?.copyWith(
                                           color: colors.ink,
-                                          fontWeight: FontWeight.w700,
+                                          fontWeight: FontWeight.w600,
                                           fontFeatures: const [
                                             FontFeature.tabularFigures(),
                                           ],
@@ -193,69 +190,25 @@ class _AnimatedStatusBadge extends StatelessWidget {
     final icon = switch (phase) {
       SyncBannerPhase.offline => Icons.wifi_off_rounded,
       SyncBannerPhase.syncing => Icons.sync_rounded,
-      _ => Icons.cloud_done_rounded,
+      _ => Icons.check_rounded,
     };
 
     if (disableMotion || phase == SyncBannerPhase.synced) {
-      return Container(
-        width: 24,
-        height: 24,
-        decoration: BoxDecoration(
-          color: accent.withValues(alpha: 0.16),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(icon, size: 15, color: accent),
-      );
+      return Icon(icon, size: 15, color: accent);
     }
 
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
-        final t = Curves.easeInOut.transform(controller.value);
         if (phase == SyncBannerPhase.syncing) {
-          return Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.16),
-              shape: BoxShape.circle,
-            ),
-            child: Transform.rotate(
-              angle: controller.value * 6.28318,
-              child: Icon(icon, size: 15, color: accent),
-            ),
+          return Transform.rotate(
+            angle: controller.value * 6.28318,
+            child: Icon(icon, size: 15, color: accent),
           );
         }
-
-        // Subtle pulsing halo around the Wi-Fi-off icon while offline
-        return SizedBox(
-          width: 26,
-          height: 26,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Transform.scale(
-                scale: 0.85 + t * 0.45,
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: accent.withValues(alpha: (1 - t) * 0.28),
-                  ),
-                ),
-              ),
-              Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.16),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, size: 14, color: accent),
-              ),
-            ],
-          ),
+        return Opacity(
+          opacity: 0.55 + 0.45 * controller.value,
+          child: Icon(icon, size: 15, color: accent),
         );
       },
     );

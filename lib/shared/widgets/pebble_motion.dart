@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../../core/theme/app_palette.dart';
 
-/// Atmospheric Lavender Cloud (light) / Midnight Indigo (dark) gradient canvas
-/// with subtle corner aurora glows that keep content crisp and modern.
+/// Full-bleed studio cyclorama gradient backdrop with soft liquid-silver & ice
+/// ambient depth behind the frosted glass cards, pills, and floating dock.
 class PebbleBackdrop extends StatelessWidget {
   const PebbleBackdrop({
     super.key,
@@ -20,63 +20,70 @@ class PebbleBackdrop extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
           colors: isDark
               ? const [
-                  Color(0xFF0C0B1B),
-                  Color(0xFF121126),
-                  Color(0xFF1A1838),
+                  Color(0xFF0A0C10),
+                  Color(0xFF131823),
+                  Color(0xFF0B0E14),
+                  Color(0xFF07080B),
                 ]
               : const [
-                  Color(0xFFFAF9FE),
-                  Color(0xFFF5F3FC),
-                  Color(0xFFECE9FA),
+                  Color(0xFFFAFBFE),
+                  Color(0xFFF3F5FA),
+                  Color(0xFFE7ECF5),
+                  Color(0xFFE1E7F2),
                 ],
+          stops: const [0.0, 0.32, 0.72, 1.0],
         ),
       ),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Soft iris aurora glow top-right
+          // Soft cool-chrome ambient light pool on upper-right (gives frosted glass real depth)
           IgnorePointer(
             child: Align(
-              alignment: const Alignment(1.15, -1.05),
+              alignment: const Alignment(0.95, 0.18),
               child: Container(
-                width: 280,
-                height: 280,
+                width: 320,
+                height: 320,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
-                    colors: [
-                      (isDark
-                              ? const Color(0xFF5E54E8)
-                              : const Color(0xFFA59EFF))
-                          .withValues(alpha: isDark ? 0.22 : 0.24),
-                      Colors.transparent,
-                    ],
+                    colors: isDark
+                        ? [
+                            const Color(0xFF4F7AD6).withValues(alpha: 0.16),
+                            const Color(0xFF4F7AD6).withValues(alpha: 0.0),
+                          ]
+                        : [
+                            const Color(0xFFBBD2FB).withValues(alpha: 0.42),
+                            const Color(0xFFBBD2FB).withValues(alpha: 0.0),
+                          ],
                   ),
                 ),
               ),
             ),
           ),
-          // Gentle mint balance glow bottom-left
+          // Soft silver-mist light ribbon lower-left behind habit cards & floating dock
           IgnorePointer(
             child: Align(
-              alignment: const Alignment(-1.15, 0.95),
+              alignment: const Alignment(-0.95, 0.78),
               child: Container(
-                width: 260,
-                height: 260,
+                width: 340,
+                height: 340,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
-                    colors: [
-                      (isDark
-                              ? const Color(0xFF5CE0B8)
-                              : const Color(0xFF5CE0B8))
-                          .withValues(alpha: isDark ? 0.09 : 0.14),
-                      Colors.transparent,
-                    ],
+                    colors: isDark
+                        ? [
+                            const Color(0xFF6B85B8).withValues(alpha: 0.14),
+                            const Color(0xFF6B85B8).withValues(alpha: 0.0),
+                          ]
+                        : [
+                            const Color(0xFFC5D2E8).withValues(alpha: 0.46),
+                            const Color(0xFFC5D2E8).withValues(alpha: 0.0),
+                          ],
                   ),
                 ),
               ),
@@ -89,7 +96,7 @@ class PebbleBackdrop extends StatelessWidget {
   }
 }
 
-/// Tactile spring press-scale wrapper for buttons, pills, and interactive cards.
+/// Tactile spring press-scale wrapper for buttons, pills, and glass rows.
 class PebbleTapScale extends StatefulWidget {
   const PebbleTapScale({
     super.key,
@@ -131,7 +138,7 @@ class _PebbleTapScaleState extends State<PebbleTapScale> {
         scale: (!disableMotion && _pressed) ? widget.pressedScale : 1.0,
         duration: disableMotion
             ? Duration.zero
-            : Duration(milliseconds: _pressed ? 95 : 190),
+            : Duration(milliseconds: _pressed ? 95 : 220),
         curve: _pressed ? Curves.easeOutCubic : Curves.easeOutBack,
         child: widget.child,
       ),
@@ -139,16 +146,14 @@ class _PebbleTapScaleState extends State<PebbleTapScale> {
   }
 }
 
-/// Modern gradient primary button wrapping a Material [FilledButton] so semantics,
-/// focus, ripple, and widget tests stay 100% native while gaining gradient depth,
-/// ambient shadow glow, and spring press motion.
+/// Brushed-titanium primary button with metallic sheen gradient and crisp shadow.
 class PebbleGradientButton extends StatelessWidget {
   const PebbleGradientButton({
     super.key,
     required this.onPressed,
     required this.child,
-    this.height = 56,
-    this.radius = 18,
+    this.height = 54,
+    this.radius = 16,
     this.expand = true,
     this.padding,
   });
@@ -166,34 +171,31 @@ class PebbleGradientButton extends StatelessWidget {
     final enabled = onPressed != null;
 
     final gradientColors = isDark
-        ? const [Color(0xFF7269F7), Color(0xFFA59EFF)]
-        : const [Color(0xFF1E1B3A), Color(0xFF4C43CC), Color(0xFF6359F0)];
+        ? const [Color(0xFFFFFFFF), Color(0xFFDCE3EE)]
+        : const [Color(0xFF1F242E), Color(0xFF0C0E12)];
     final fg = isDark ? AppPalette.darkCanvas : Colors.white;
 
     return PebbleTapScale(
       enabled: enabled,
-      pressedScale: 0.965,
+      pressedScale: 0.97,
       haptic: true,
       child: AnimatedOpacity(
-        opacity: enabled ? 1.0 : 0.52,
+        opacity: enabled ? 1.0 : 0.45,
         duration: const Duration(milliseconds: 160),
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(radius),
             gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
               colors: gradientColors,
             ),
             boxShadow: enabled
                 ? [
                     BoxShadow(
-                      color: (isDark
-                              ? AppPalette.darkBlossomAccent
-                              : AppPalette.blossomDeep)
-                          .withValues(alpha: isDark ? 0.24 : 0.30),
-                      blurRadius: 18,
-                      offset: const Offset(0, 7),
+                      color: Colors.black.withValues(alpha: isDark ? 0.36 : 0.16),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
                     ),
                   ]
                 : null,

@@ -158,7 +158,7 @@ class LocalReminderService implements ReminderService {
         habit.title,
         habit.description.isNotEmpty
             ? habit.description
-            : 'Time to check in on your habit.',
+            : 'Still space for ${habit.title} today — keep your momentum alive.',
         scheduled,
         details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

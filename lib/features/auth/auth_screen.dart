@@ -315,14 +315,7 @@ class _AuthScreenState extends State<AuthScreen>
           child: Container(
             width: double.infinity,
             decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? colors.surface
-                  : colors.canvas,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(34)),
-              border: Theme.of(context).brightness == Brightness.dark
-                  ? Border(top: BorderSide(color: colors.border))
-                  : null,
+              color: Colors.transparent,
             ),
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(26, 32, 26, 28),
@@ -461,14 +454,7 @@ class _AuthScreenState extends State<AuthScreen>
           child: Container(
             width: double.infinity,
             decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? colors.surface
-                  : colors.canvas,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(34)),
-              border: Theme.of(context).brightness == Brightness.dark
-                  ? Border(top: BorderSide(color: colors.border))
-                  : null,
+              color: Colors.transparent,
             ),
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
@@ -977,30 +963,20 @@ class _FourBoxPinInput extends StatelessWidget {
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 160),
                         curve: Curves.easeOutCubic,
-                        width: 62,
-                        height: 66,
+                        width: 60,
+                        height: 64,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: colors.surface,
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: i == len
-                                ? colors.blossomInk
+                                ? colors.accent
                                 : i < len
-                                    ? colors.blossomInk.withValues(alpha: 0.55)
+                                    ? colors.accent.withValues(alpha: 0.55)
                                     : colors.border,
-                            width: i == len ? 2.2 : 1.4,
+                            width: i == len ? 1.8 : 1.0,
                           ),
-                          boxShadow: i == len
-                              ? [
-                                  BoxShadow(
-                                    color: colors.blossomInk
-                                        .withValues(alpha: isDark ? 0.28 : 0.16),
-                                    blurRadius: 14,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ]
-                              : null,
                         ),
                         child: AnimatedScale(
                           scale: i < len ? 1.0 : 0.0,

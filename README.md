@@ -6,28 +6,28 @@
 
 <p align="center">
   <b>Small stones. Daily paths.</b><br/>
-  Calm, offline-first habit tracking for Android, with device-bound 4-digit PIN login and live Supabase sync, built with Flutter.
+  Liquid Mercury &amp; Titanium Chrome offline-first habit tracker for Android, with a real-time 3D GLSL mercury orb, device-bound 4-digit PIN lock, and live Supabase sync, built with Flutter.
 </p>
 
 <p align="center">
   <a href="https://github.com/ammar-yasser-SA/pebble/actions/workflows/ci.yml"><img alt="Flutter CI" src="https://github.com/ammar-yasser-SA/pebble/actions/workflows/ci.yml/badge.svg" /></a>
   <img alt="Flutter 3.38 / Dart 3.10" src="https://img.shields.io/badge/Flutter-3.38%20%7C%20Dart%203.10-02569B?logo=flutter&logoColor=white" />
+  <img alt="GLSL 3D Fragment Shader" src="https://img.shields.io/badge/Shader-3D%20GLSL%20Raymarch-3B6EE8" />
   <img alt="Supabase Auth & Postgres RLS" src="https://img.shields.io/badge/Supabase-Auth%20%7C%20Postgres%20RLS-3ECF8E?logo=supabase&logoColor=white" />
   <img alt="Android" src="https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white" />
-  <img alt="Offline-First PIN + Sync Queue" src="https://img.shields.io/badge/offline-Device%20PIN%20%2B%20Sync%20Queue-5E54E8" />
   <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue" />
 </p>
 
 <p align="center">
   <img src="docs/screenshots/11_pin_dark.png" width="190" alt="Pebble device-bound 4-box PIN unlock screen" />
-  <img src="docs/screenshots/03_today_light.png" width="190" alt="Pebble Today screen in Lavender Cloud light mode" />
-  <img src="docs/screenshots/07_today_dark.png" width="190" alt="Pebble Today screen in Midnight Indigo dark mode" />
+  <img src="docs/screenshots/03_today_light.png" width="190" alt="Pebble Today screen in Brushed Silver light mode" />
+  <img src="docs/screenshots/07_today_dark.png" width="190" alt="Pebble Today screen in Titanium Obsidian dark mode" />
   <img src="docs/screenshots/09_insights_dark.png" width="190" alt="Pebble Insights calendar and bar chart" />
 </p>
 
 ---
 
-**Pebble.** is named after the quiet ritual of stacking river stones — small daily habits that compound without guilt or clutter. The app runs offline-first on Android with a device-bound 4-digit PIN, syncs privately to Supabase Postgres behind strict Row-Level Security, and pairs custom 60 fps canvas artwork with native low-latency acoustic chimes.
+**Pebble.** turns daily consistency into a tactile studio ritual. Its centerpiece is a real-time 60 fps **3D raymarched Liquid Mercury shader** (`shaders/liquid_mercury.frag`) — every habit check-off launches a gleaming droplet of titanium liquid that stretches, merges into the hero orb via 3D smooth-minimum metaball blending, ripples across the reflective surface, and plays custom synthesized liquid-metal chimes. Under the hood, Pebble. runs offline-first on Android with a device-bound 4-digit PIN and syncs privately to Supabase Postgres behind strict Row-Level Security.
 
 ## Why
 
@@ -35,15 +35,15 @@ Most mobile habit trackers either lock out completely without Wi-Fi or keep all 
 
 1. **Offline-first by default.** Habit creation, multi-count check-offs, edits, and deletes update the UI in 0 ms, persist to a per-user local snapshot cache, and queue mutations automatically until connectivity returns.
 2. **Device-bound PIN lock.** New accounts register once with email, password, and a 4-digit PIN. Each install binds the salted SHA-256 PIN hash to a private local device secret — unlocking works identically online and offline on this phone, and refuses to open on any other device.
-3. **Zero unnecessary dependencies.** Built on Flutter's native `ChangeNotifier` + `ListenableBuilder`, custom `CustomPainter` animations, and native Android `SoundPool`, `ConnectivityManager`, and `AppWidgetProvider` channels instead of heavy third-party wrappers.
+3. **Zero heavy dependencies.** Built on Flutter's native `ChangeNotifier` + `ListenableBuilder`, a custom GLSL `FragmentProgram` raymarcher, true `BackdropFilter` frosted glass, and native Android `SoundPool`, `ConnectivityManager`, and `AppWidgetProvider` channels.
 
 ## Features
 
-**Daily tracking & insights**
-- Interactive 7-day calendar strip (`WeekStrip`) with daily completion dots and single-tap day switching.
-- Live **Daily progress** hero banner with sweeping shimmer progress bar and an interactive `AnimatedPebbleProgressCairn` whose stones progressively illuminate (`0%` → `50%` → `100%`) and bloom a mint leaf at 100%.
-- Single-tap and multi-count habits (for example `0 / 6 glasses`), `Hide done` toggle, and first-run starter habit picker (`HabitPickerOnboarding`) with 0 ms optimistic batch creation.
-- **Habits** library with Active / Archived segmentation, 5 cohesive category tones, custom target days (Daily, Weekdays, or Mon–Sun), and per-habit `HH:mm` daily reminders.
+**Liquid Mercury hero & daily tracking**
+- Real-time 60 fps 3D SDF raymarched **Liquid Mercury & Titanium Chrome** orb (`shaders/liquid_mercury.frag`) with pure mirror-silver studio reflections, ice-blue rim flare, wide elliptical floor shadow, and live 3D droplet coalescence on every check-off.
+- Adaptive **Today** stage: for 1–2 tasks, the consistency score, 3 frosted-glass metric pills (`Today · Streak · Week`), and habit rows rest cleanly above the floating dock while the liquid orb commands the upper half of the screen; for 3+ tasks, the frosted-glass task sheet steps upward and glides over the orb on scroll.
+- Collapsible 7-day calendar strip (`WeekStrip`) toggled from the top-left date button, single-tap and multi-count habits (for example `0 / 6 glasses`), `Hide done` toggle, and first-run starter habit picker (`HabitPickerOnboarding`) with 0 ms optimistic batch creation.
+- **Habits** library with Active / Archived segmentation, custom target days (Daily, Weekdays, or Mon–Sun), and per-habit `HH:mm` daily reminders.
 - **Insights** tab with `Last 7 days` / `Last 30 days` capsule bar chart, interactive monthly completion heatmap calendar, and schedule-aware streak math where scheduled rest days never break an active streak.
 
 **Offline & security**
@@ -54,22 +54,22 @@ Most mobile habit trackers either lock out completely without Wi-Fi or keep all 
 - Email verification & deep-link password reset (`happits://login-callback` → `UpdatePasswordScreen`) with strong-password rules.
 
 **Polish & platform**
-- **Lavender Cloud** (`#F7F6FC`) & **Midnight Indigo** (`#111021`) themes with atmospheric gradient backdrops (`PebbleBackdrop`), luminous gradient cards, floating frosted-glass 4-tab dock (`GlassTabBar`), and spring press-scale buttons (`PebbleTapScale`, `PebbleGradientButton`).
-- Custom 60 fps opening splash animation (`PebbleLaunchSplashOverlay`) paired with native Android 12+ Light/Dark splash drawables (`values-v31` / `values-night-v31`).
+- **Brushed Silver** (`#F3F4F6`) & **Titanium Obsidian** (`#0A0B0E`) themes with studio gradient backdrops (`PebbleBackdrop`), true `BackdropFilter` frosted-glass cards (`BotanicalCard`), floating frosted 4-tab dock (`GlassTabBar`), and spring press-scale buttons (`PebbleTapScale`, `PebbleGradientButton`).
+- Custom 60 fps live-shader opening splash ritual (`PebbleLaunchSplashOverlay`) paired with native Android 12+ Light/Dark splash drawables (`values-v31` / `values-night-v31`).
 - Diagonal sweeping shimmer skeletons (`SkeletonBox`, `ShimmerHabitCard`) across Today, Habits, and Insights.
 - Global frosted-glass animated connectivity pill (`GlobalConnectivityOverlay`) driven by Android's `ConnectivityManager.NetworkCallback` across every screen (Offline → Syncing → Back online).
-- 4 custom synthesized cozy acoustic chimes (`pebble_open`, `pebble_add`, `pebble_check`, `pebble_complete`) played via native Android `SoundPool`, with a persisted **Sounds & effects** toggle in Profile.
+- 4 custom synthesized liquid-titanium audio effects (`pebble_open`, `pebble_add`, `pebble_check`, `pebble_complete`) played via native Android `SoundPool`, with a persisted **Sounds & effects** toggle in Profile.
 - Native Kotlin Android Home Screen Widget (`HappitsWidgetProvider`) showing today's progress bar, remaining habits, and a `+` quick-add launch action in both Light and Dark mode.
 
 ## Screenshots
 
-### Light Mode — Lavender Cloud (`#F7F6FC`)
+### Light Mode — Brushed Silver (`#F3F4F6`)
 
 | Splash | Today | Habits | Insights |
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/01_splash_light.png" width="190" alt="Pebble light splash screen" /> | <img src="docs/screenshots/03_today_light.png" width="190" alt="Pebble Today light screen" /> | <img src="docs/screenshots/04_habits_light.png" width="190" alt="Pebble Habits light screen" /> | <img src="docs/screenshots/05_insights_light.png" width="190" alt="Pebble Insights light screen" /> |
 
-### Dark Mode — Midnight Indigo (`#111021`) & Security
+### Dark Mode — Titanium Obsidian (`#0A0B0E`) & Security
 
 | Splash | Device 4-Box PIN | Today | Profile & Sync |
 | :---: | :---: | :---: | :---: |
@@ -89,6 +89,7 @@ Most mobile habit trackers either lock out completely without Wi-Fi or keep all 
 | Area | Choice |
 | --- | --- |
 | App | Flutter `3.38.7` · Dart `3.10.7` · Material 3 · built-in `ChangeNotifier` + `ListenableBuilder` |
+| Graphics | Custom 3D SDF GLSL Fragment Shader (`shaders/liquid_mercury.frag`) + `BackdropFilter` frosted glass |
 | Backend | Supabase Auth (Email/Password + PKCE deep-link recovery) · Supabase Postgres with Row-Level Security |
 | Security | `crypto` (salted 2,048-round SHA-256 + device secret) · compile-time `--dart-define-from-file` · git-ignored signing |
 | Offline storage | `shared_preferences` (scoped per-user habit snapshot cache, coalesced sync outbox, PIN vault, preferences) |
@@ -96,11 +97,13 @@ Most mobile habit trackers either lock out completely without Wi-Fi or keep all 
 | Connectivity | Native Android `ConnectivityManager.NetworkCallback` streamed over `EventChannel` |
 | Notifications | `flutter_local_notifications` + `timezone` (lazy-initialized only when a reminder is set) + R8 ProGuard keep rules |
 | Home widget | Native Kotlin `AppWidgetProvider` synced over `MethodChannel` (`com.happits.happits/widget`) |
-| Typography | Bundled offline **Nunito** (`400`–`900`, SIL Open Font License) |
+| Typography | Bundled offline **Plus Jakarta Sans** (`400`–`800`, SIL Open Font License) |
 
 ## Architecture
 
 ```text
+shaders/
+└── liquid_mercury.frag               # 60 fps 3D SDF raymarched liquid-mercury orb & smin droplet merge
 lib/
 ├── main.dart                         # Supabase init, Theme/Sound/Auth pre-init, DI wiring
 ├── app.dart                          # Root router + GlobalConnectivityOverlay + PebbleLaunchSplashOverlay
@@ -114,7 +117,7 @@ lib/
 │   │   ├── pin_vault.dart            # Device-bound salted SHA-256 PIN crypto & vault
 │   │   ├── reminder_service.dart     # Lazy local daily notification scheduler
 │   │   └── sound_effects_service.dart# MethodChannel SoundPool player + mute toggle controller
-│   ├── theme/                        # Lavender Cloud & Midnight Indigo tokens (AppPalette, AppTheme)
+│   ├── theme/                        # Brushed Silver & Titanium Obsidian tokens (AppPalette, AppTheme)
 │   └── utils/date_utils.dart         # Normalized local-date keys & weekday formatting
 ├── data/
 │   ├── models/                       # Habit, HabitDraft, HabitLog, UserProfile
@@ -122,12 +125,12 @@ lib/
 ├── state/
 │   ├── app_controllers.dart          # AuthController, HabitController, ThemeController
 │   └── streak_calculator.dart        # Pure schedule-aware streak & consistency math
-├── shared/widgets/                   # PebbleCairnPainter, PebbleBackdrop, PebbleGradientButton, SkeletonBox, Glass overlay
+├── shared/widgets/                   # LiquidMercury shader host, BackdropFilter cards, PebbleBackdrop, SkeletonBox
 └── features/
     ├── auth/                         # 4-box PIN unlock, Create account, Link email, Setup checklist, Password reset
     ├── onboarding/                   # First-run starter habit picker (optimistic batch save)
     ├── shell/                        # HomeShell + floating frosted-glass 4-tab dock
-    ├── today/                        # WeekStrip, interactive Pebble progress banner, HabitTile
+    ├── today/                        # Half-screen Liquid Mercury stage, collapsible WeekStrip, frosted HabitTile
     ├── habits/                       # Active/Archived habits library + Create/Edit modal sheet
     ├── insights/                     # 7d/30d capsule bar chart + interactive monthly heatmap calendar
     └── profile/                      # Display name, Device PIN, Cloud sync card, Sounds toggle, Theme, Lock/Unlink
@@ -135,7 +138,7 @@ lib/
 
 ```mermaid
 flowchart LR
-  UI["Flutter UI<br/>(PIN / Today / Habits / Insights / Profile)"]
+  UI["Flutter UI &amp; GLSL Shader<br/>(PIN / Today / Habits / Insights / Profile)"]
   Ctrl["Controllers<br/>(Auth · Habit · Connectivity · Sound · Theme)"]
   Local["On-Device Vaults<br/>(PinVault · HabitCache · SyncQueue)"]
   Native["Android Channels<br/>(SoundPool · NetworkCallback · AppWidget)"]
@@ -261,7 +264,7 @@ A clean, consolidated single-file schema backup is kept at [`supabase/backup/hap
 
 ## Brand
 
-Pebble.'s Zen Stacked Pebbles emblem, Lavender Cloud & Midnight Indigo color tokens, typography scale, motion timings, and acoustic chime specifications are documented in [`docs/BRAND.md`](docs/BRAND.md).
+Pebble.'s Liquid Mercury & Titanium Chrome tokens, shader spec, frosted glass system, typography scale, motion timings, and acoustic chimes are documented in [`docs/BRAND.md`](docs/BRAND.md) and [`DESIGN.md`](DESIGN.md).
 
 ## License
 

@@ -5,8 +5,9 @@ import '../../../core/theme/app_palette.dart';
 import '../../../data/models/habit.dart';
 import '../../../shared/widgets/botanical_card.dart';
 
-/// Tactile habit pill-card matching the warm rounded reference aesthetic:
-/// pastel icon tile on left, clean title & cue in center, circular check/+ action on right.
+/// Compact frosted titanium-glass habit row matching the reference crop:
+/// tight padding, crisp title on left, clean borderless chrome-blue ✓ (done)
+/// or subtle ○ ring (pending) on the right.
 class HabitTile extends StatefulWidget {
   const HabitTile({
     super.key,
@@ -38,8 +39,6 @@ class _HabitTileState extends State<HabitTile> {
   @override
   Widget build(BuildContext context) {
     final colors = context.happitsColors;
-    final brightness = Theme.of(context).brightness;
-    final tone = AppPalette.toneFor(widget.habit.colorKey, brightness);
     final isDone = widget.completedCount >= widget.habit.targetCount;
     final disableMotion = MediaQuery.disableAnimationsOf(context);
     final textTheme = Theme.of(context).textTheme;
@@ -50,36 +49,20 @@ class _HabitTileState extends State<HabitTile> {
     }
     if (widget.habit.description.isNotEmpty) {
       subtitleParts.add(widget.habit.description);
-    } else if (widget.habit.targetCount == 1) {
-      subtitleParts.add(widget.habit.scheduleSummary);
     }
     if (widget.habit.reminderTime != null) {
       subtitleParts.add(widget.habit.reminderTime!);
     }
     if (widget.currentStreak > 0) {
-      subtitleParts.add('${widget.currentStreak}d streak');
+      subtitleParts.add('${widget.currentStreak}d');
     }
 
     return BotanicalCard(
       onTap: widget.onTap,
-      borderRadius: 22,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      borderRadius: 15,
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
       child: Row(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: tone.wash,
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Icon(
-              widget.habit.icon,
-              size: 23,
-              color: tone.accent,
-            ),
-          ),
-          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,21 +72,22 @@ class _HabitTileState extends State<HabitTile> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.titleMedium?.copyWith(
-                    decoration: isDone ? TextDecoration.lineThrough : null,
-                    decorationThickness: 1.8,
-                    decorationColor: colors.inkMuted,
-                    color: isDone ? colors.inkMuted : colors.ink,
+                    fontSize: 15,
+                    color: colors.ink,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitleParts.join('  ·  '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                if (subtitleParts.isNotEmpty) ...[
+                  const SizedBox(height: 1),
+                  Text(
+                    subtitleParts.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall?.copyWith(
+                      fontSize: 11.5,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -123,71 +107,42 @@ class _HabitTileState extends State<HabitTile> {
               onTapCancel: () => setState(() => _pressed = false),
               behavior: HitTestBehavior.opaque,
               child: SizedBox(
-                width: 48,
-                height: 48,
+                width: 36,
+                height: 36,
                 child: Center(
                   child: AnimatedScale(
-                    scale: (!disableMotion && _pressed) ? 0.86 : 1.0,
+                    scale: (!disableMotion && _pressed) ? 0.82 : 1.0,
                     duration: disableMotion
                         ? Duration.zero
                         : const Duration(milliseconds: 140),
                     curve: Curves.easeOutCubic,
-                    child: AnimatedContainer(
-                      duration: disableMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 200),
-                      curve: Curves.easeOutCubic,
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        gradient: isDone
-                            ? LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Color.lerp(tone.accent, Colors.white, 0.16)!,
-                                  tone.accent,
-                                ],
-                              )
-                            : null,
-                        color: isDone
-                            ? null
-                            : widget.habit.targetCount > 1
-                                ? tone.wash
-                                : Colors.transparent,
-                        shape: BoxShape.circle,
-                        boxShadow: isDone
-                            ? [
-                                BoxShadow(
-                                  color: tone.accent.withValues(alpha: 0.32),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ]
-                            : null,
-                        border: isDone || widget.habit.targetCount > 1
-                            ? null
-                            : Border.all(
-                                color: colors.border.withValues(alpha: 1.0),
-                                width: 1.8,
+                    child: isDone
+                        ? Icon(
+                            Icons.check_rounded,
+                            size: 21,
+                            color: colors.accent,
+                          )
+                        : Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: widget.habit.targetCount > 1 &&
+                                        widget.completedCount > 0
+                                    ? colors.accent
+                                    : colors.inkMuted.withValues(alpha: 0.48),
+                                width: 1.4,
                               ),
-                      ),
-                      child: Center(
-                        child: isDone
-                            ? Icon(
-                                Icons.check_rounded,
-                                size: 19,
-                                color: tone.onAccent,
-                              )
-                            : widget.habit.targetCount > 1
+                            ),
+                            child: widget.habit.targetCount > 1
                                 ? Icon(
                                     Icons.add_rounded,
-                                    size: 19,
-                                    color: tone.accent,
+                                    size: 14,
+                                    color: colors.inkMuted,
                                   )
-                                : const SizedBox.shrink(),
-                      ),
-                    ),
+                                : null,
+                          ),
                   ),
                 ),
               ),

@@ -6,7 +6,7 @@ import '../../data/models/habit.dart';
 import '../../shared/widgets/botanical_card.dart';
 import '../../shared/widgets/pebble_motion.dart';
 
-/// Friendly first-run habit picker modeled after the clean circular-select onboarding flow.
+/// Sleek titanium-glass first-run starter picker.
 class HabitPickerOnboarding extends StatefulWidget {
   const HabitPickerOnboarding({
     super.key,
@@ -24,7 +24,7 @@ class HabitPickerOnboarding extends StatefulWidget {
       title: 'Drink water',
       description: 'Morning · 6 glasses',
       iconKey: 'water',
-      colorKey: 'forest',
+      colorKey: 'sage',
       targetCount: 6,
     ),
     HabitDraft(
@@ -37,25 +37,25 @@ class HabitPickerOnboarding extends StatefulWidget {
       title: 'Read before bed',
       description: 'Evening',
       iconKey: 'book',
-      colorKey: 'berry',
+      colorKey: 'sage',
     ),
     HabitDraft(
       title: 'Meditate',
       description: 'Morning',
       iconKey: 'spa',
-      colorKey: 'blossom',
+      colorKey: 'sage',
     ),
     HabitDraft(
       title: 'Stretch',
       description: 'Morning',
       iconKey: 'meditate',
-      colorKey: 'apricot',
+      colorKey: 'sage',
     ),
     HabitDraft(
       title: 'Write in my journal',
       description: 'Evening',
       iconKey: 'journal',
-      colorKey: 'blossom',
+      colorKey: 'sage',
     ),
   ];
 
@@ -94,7 +94,6 @@ class _HabitPickerOnboardingState extends State<HabitPickerOnboarding> {
   @override
   Widget build(BuildContext context) {
     final colors = context.happitsColors;
-    final brightness = Theme.of(context).brightness;
     final textTheme = Theme.of(context).textTheme;
     final count = _selectedIndices.length;
 
@@ -102,29 +101,20 @@ class _HabitPickerOnboardingState extends State<HabitPickerOnboarding> {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+            padding: const EdgeInsets.fromLTRB(22, 24, 22, 24),
             children: [
               Text('Hi, ${widget.userName}.', style: textTheme.displaySmall),
               const SizedBox(height: 8),
               Text(
-                'What would you like to do each day?',
-                style: textTheme.titleLarge,
+                'Pick a few daily habits to shape your rhythm.',
+                style: textTheme.bodyLarge?.copyWith(color: colors.inkMuted),
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Pick a few to try. You can change the days and goals or add your own later.',
-                style: textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 22),
               for (var i = 0;
                   i < HabitPickerOnboarding.curatedStarters.length;
                   i++) ...[
                 _StarterHabitRow(
                   draft: HabitPickerOnboarding.curatedStarters[i],
-                  tone: AppPalette.toneFor(
-                    HabitPickerOnboarding.curatedStarters[i].colorKey,
-                    brightness,
-                  ),
                   selected: _selectedIndices.contains(i),
                   colors: colors,
                   onTap: () => _toggle(i),
@@ -135,10 +125,10 @@ class _HabitPickerOnboardingState extends State<HabitPickerOnboarding> {
           ),
         ),
         Container(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+          padding: const EdgeInsets.fromLTRB(22, 14, 22, 18),
           decoration: BoxDecoration(
             color: colors.canvas,
-            border: Border(top: BorderSide(color: colors.border.withValues(alpha: 0.6))),
+            border: Border(top: BorderSide(color: colors.border)),
           ),
           child: SafeArea(
             top: false,
@@ -148,31 +138,27 @@ class _HabitPickerOnboardingState extends State<HabitPickerOnboarding> {
                 PebbleGradientButton(
                   onPressed: count == 0 || _saving ? null : _submit,
                   child: _saving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.2,
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.onPrimary,
                           ),
                         )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              count == 0
-                                  ? 'Choose a habit'
-                                  : 'Continue with $count ${count == 1 ? 'habit' : 'habits'}',
-                            ),
-                            const SizedBox(width: 8),
-                            const Icon(Icons.arrow_forward_rounded, size: 19),
-                          ],
+                      : Text(
+                          count == 0
+                              ? 'Choose a habit'
+                              : 'Start with $count ${count == 1 ? 'habit' : 'habits'}',
                         ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 TextButton(
                   onPressed: _saving ? null : widget.onSkipBlank,
-                  child: const Text('Start with a blank day'),
+                  child: Text(
+                    'Start with a blank day',
+                    style: textTheme.bodySmall?.copyWith(color: colors.inkMuted),
+                  ),
                 ),
               ],
             ),
@@ -186,14 +172,12 @@ class _HabitPickerOnboardingState extends State<HabitPickerOnboarding> {
 class _StarterHabitRow extends StatelessWidget {
   const _StarterHabitRow({
     required this.draft,
-    required this.tone,
     required this.selected,
     required this.colors,
     required this.onTap,
   });
 
   final HabitDraft draft;
-  final HabitTone tone;
   final bool selected;
   final HappitsColors colors;
   final VoidCallback onTap;
@@ -201,26 +185,19 @@ class _StarterHabitRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return BotanicalCard(
       onTap: onTap,
-      borderRadius: 22,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      borderColor: selected ? tone.accent : colors.border,
+      borderRadius: 16,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      borderColor: selected ? colors.accent : null,
       child: Row(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: tone.wash,
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Icon(
-              HabitIconCatalog.resolve(draft.iconKey),
-              size: 23,
-              color: tone.accent,
-            ),
+          Icon(
+            HabitIconCatalog.resolve(draft.iconKey),
+            size: 20,
+            color: selected ? colors.accent : colors.inkMuted,
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -236,18 +213,22 @@ class _StarterHabitRow extends StatelessWidget {
           const SizedBox(width: 10),
           AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            width: 30,
-            height: 30,
+            width: 26,
+            height: 26,
             decoration: BoxDecoration(
-              color: selected ? tone.accent : Colors.transparent,
+              color: selected
+                  ? colors.accent.withValues(alpha: isDark ? 0.18 : 0.12)
+                  : Colors.transparent,
               shape: BoxShape.circle,
               border: Border.all(
-                color: selected ? tone.accent : colors.border,
-                width: 1.8,
+                color: selected
+                    ? colors.accent
+                    : colors.inkMuted.withValues(alpha: 0.45),
+                width: 1.5,
               ),
             ),
             child: selected
-                ? Icon(Icons.check_rounded, size: 17, color: tone.onAccent)
+                ? Icon(Icons.check_rounded, size: 16, color: colors.accent)
                 : null,
           ),
         ],

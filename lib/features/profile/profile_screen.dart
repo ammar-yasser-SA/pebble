@@ -8,6 +8,7 @@ import '../../shared/widgets/botanical_card.dart';
 import '../../shared/widgets/pebble_motion.dart';
 import '../../state/app_controllers.dart';
 
+/// Sleek titanium-glass Profile screen (Liquid Mercury & Chrome).
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({
     super.key,
@@ -31,7 +32,7 @@ class ProfileScreen extends StatelessWidget {
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Update display name'),
+        title: const Text('Update name'),
         content: Form(
           key: formKey,
           child: TextFormField(
@@ -40,7 +41,7 @@ class ProfileScreen extends StatelessWidget {
             textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(labelText: 'Name'),
             validator: (v) =>
-                (v ?? '').trim().isEmpty ? 'Enter a display name.' : null,
+                (v ?? '').trim().isEmpty ? 'Enter a name.' : null,
           ),
         ),
         actions: [
@@ -66,7 +67,7 @@ class ProfileScreen extends StatelessWidget {
           SnackBar(
             content: Text(
               ok
-                  ? 'Display name updated.'
+                  ? 'Name updated.'
                   : (authController.error ?? 'Could not update name.'),
             ),
           ),
@@ -86,8 +87,8 @@ class ProfileScreen extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: Text(
           authController.currentUserHasLocalPin
-              ? 'Change 4-digit offline PIN'
-              : 'Set 4-digit offline PIN',
+              ? 'Change 4-digit PIN'
+              : 'Set 4-digit PIN',
         ),
         content: Form(
           key: formKey,
@@ -95,7 +96,7 @@ class ProfileScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Use this PIN to unlock your account and log habits when Wi-Fi is off.',
+                'Unlocks Pebble on this phone — online and offline.',
                 style: Theme.of(ctx).textTheme.bodySmall,
               ),
               const SizedBox(height: 14),
@@ -125,9 +126,7 @@ class ProfileScreen extends StatelessWidget {
                   FilteringTextInputFormatter.digitsOnly,
                   LengthLimitingTextInputFormatter(4),
                 ],
-                decoration: const InputDecoration(
-                  labelText: 'Confirm PIN',
-                ),
+                decoration: const InputDecoration(labelText: 'Confirm PIN'),
                 validator: (v) =>
                     (v ?? '').trim() == pinCtrl.text.trim()
                         ? null
@@ -159,7 +158,7 @@ class ProfileScreen extends StatelessWidget {
           SnackBar(
             content: Text(
               ok
-                  ? '4-digit offline PIN saved.'
+                  ? '4-digit PIN saved to this device.'
                   : (authController.error ?? 'Could not save PIN.'),
             ),
           ),
@@ -180,9 +179,9 @@ class ProfileScreen extends StatelessWidget {
         title: const Text('Unlink this device?'),
         content: Text(
           pending > 0
-              ? 'You have $pending unsynced offline changes. They will stay cached locally until you link your email again.'
+              ? 'You have $pending unsynced offline changes. They stay cached locally until you link your email again.'
               : hasPin
-                  ? 'This signs out and removes your 4-digit PIN from this device. Your habits stay safely synced in Supabase.'
+                  ? 'This signs out and removes your 4-digit PIN from this phone. Your habits stay safely synced in Supabase.'
                   : 'Your habits stay safely synced in Supabase and will be waiting when you link your account again.',
         ),
         actions: [
@@ -237,28 +236,26 @@ class ProfileScreen extends StatelessWidget {
         final soundsOn = soundController?.enabled ?? true;
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 128),
+          padding: const EdgeInsets.fromLTRB(22, 16, 22, 128),
           children: [
-            Text('Profile', style: textTheme.headlineMedium),
-            const SizedBox(height: 16),
+            Text('Profile', style: textTheme.displaySmall),
+            const SizedBox(height: 18),
             BotanicalCard(
-              borderRadius: 22,
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: 44,
+                    height: 44,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: colors.sageWash,
-                      borderRadius: BorderRadius.circular(14),
+                      color: colors.surfaceMuted,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: colors.border),
                     ),
                     child: Text(
-                      (user?.greetingName ?? 'H').substring(0, 1).toUpperCase(),
-                      style: textTheme.titleLarge?.copyWith(
-                        color: colors.sageInk,
-                      ),
+                      (user?.greetingName ?? 'P').substring(0, 1).toUpperCase(),
+                      style: textTheme.titleLarge,
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -283,31 +280,22 @@ class ProfileScreen extends StatelessWidget {
                   IconButton(
                     tooltip: 'Edit name',
                     onPressed: () => _editDisplayName(context),
-                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    icon: Icon(Icons.edit_outlined, size: 19, color: colors.inkMuted),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             BotanicalCard(
-              borderRadius: 22,
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               child: Row(
                 children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: hasPin ? colors.sageWash : colors.blossomWash,
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: Icon(
-                      Icons.pin_outlined,
-                      size: 21,
-                      color: hasPin ? colors.sageInk : colors.blossomInk,
-                    ),
+                  Icon(
+                    Icons.pin_outlined,
+                    size: 20,
+                    color: hasPin ? colors.accent : colors.inkMuted,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -317,9 +305,9 @@ class ProfileScreen extends StatelessWidget {
                         Text(
                           hasPin
                               ? (pending > 0
-                                  ? 'Locked to this device · $pending pending sync'
-                                  : 'Locked to this device · online & offline')
-                              : 'Set a 4-digit PIN to unlock on this device',
+                                  ? 'Locked to this phone · $pending waiting to sync'
+                                  : 'Locked to this phone · online & offline')
+                              : 'Set a 4-digit PIN to unlock on this phone',
                           style: textTheme.bodySmall,
                         ),
                       ],
@@ -327,7 +315,13 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   TextButton(
                     onPressed: () => _configureOfflinePin(context),
-                    child: Text(hasPin ? 'Change' : 'Set PIN'),
+                    child: Text(
+                      hasPin ? 'Change' : 'Set PIN',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colors.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -335,26 +329,17 @@ class ProfileScreen extends StatelessWidget {
             if (pending > 0 || !hasLiveCloud) ...[
               const SizedBox(height: 12),
               BotanicalCard(
-                borderRadius: 22,
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 child: Row(
                   children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: colors.blossomWash,
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                      child: Icon(
-                        isSyncing
-                            ? Icons.sync_rounded
-                            : Icons.cloud_upload_outlined,
-                        size: 21,
-                        color: colors.blossomInk,
-                      ),
+                    Icon(
+                      isSyncing
+                          ? Icons.sync_rounded
+                          : Icons.cloud_upload_outlined,
+                      size: 20,
+                      color: colors.accent,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -363,11 +348,11 @@ class ProfileScreen extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             isSyncing
-                                ? 'Syncing $pending ${pending == 1 ? 'change' : 'changes'}...'
+                                ? 'Syncing $pending ${pending == 1 ? 'change' : 'changes'}…'
                                 : !hasLiveCloud
                                     ? (pending > 0
                                         ? '$pending ${pending == 1 ? 'change' : 'changes'} saved locally — link email to sync'
-                                        : 'Local PIN mode — link email once to sync to cloud')
+                                        : 'Local PIN mode — link email once to back up')
                                     : '$pending ${pending == 1 ? 'change' : 'changes'} saved locally — syncs when Wi-Fi returns',
                             style: textTheme.bodySmall,
                           ),
@@ -379,7 +364,13 @@ class ProfileScreen extends StatelessWidget {
                         onPressed: hasLiveCloud
                             ? () => habitController.syncPendingChanges()
                             : () => authController.lockApp(openLinkEmail: true),
-                        child: Text(hasLiveCloud ? 'Sync' : 'Link'),
+                        child: Text(
+                          hasLiveCloud ? 'Sync' : 'Link',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colors.accent,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -388,35 +379,26 @@ class ProfileScreen extends StatelessWidget {
             if (soundController != null) ...[
               const SizedBox(height: 12),
               BotanicalCard(
-                borderRadius: 22,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 child: Row(
                   children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: soundsOn ? colors.blossomWash : colors.surfaceMuted,
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                      child: Icon(
-                        soundsOn
-                            ? Icons.volume_up_rounded
-                            : Icons.volume_off_rounded,
-                        size: 21,
-                        color: soundsOn ? colors.blossomInk : colors.inkMuted,
-                      ),
+                    Icon(
+                      soundsOn
+                          ? Icons.volume_up_rounded
+                          : Icons.volume_off_rounded,
+                      size: 20,
+                      color: soundsOn ? colors.accent : colors.inkMuted,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Sounds & effects', style: textTheme.titleSmall),
+                          Text('Liquid titanium sounds', style: textTheme.titleSmall),
                           const SizedBox(height: 2),
                           Text(
                             soundsOn
-                                ? 'Opening chime, habit & completion sounds'
+                                ? 'Opening swell, liquid merge & completion chimes'
                                 : 'Muted across the app',
                             style: textTheme.bodySmall,
                           ),
@@ -424,6 +406,7 @@ class ProfileScreen extends StatelessWidget {
                       ),
                     ),
                     Switch.adaptive(
+                      activeTrackColor: colors.accent,
                       value: soundsOn,
                       onChanged: (value) => soundController!.setEnabled(value),
                     ),
@@ -432,60 +415,45 @@ class ProfileScreen extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 20),
-            Text('Appearance', style: textTheme.titleMedium),
+            Text('Appearance', style: textTheme.titleSmall),
             const SizedBox(height: 10),
             BotanicalCard(
-              borderRadius: 22,
-              padding: const EdgeInsets.all(14),
-              child: SegmentedButton<ThemeMode>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(
-                    value: ThemeMode.system,
-                    label: Text('System'),
-                    icon: Icon(Icons.brightness_auto_outlined, size: 18),
+              padding: const EdgeInsets.all(5),
+              child: Row(
+                children: [
+                  _ThemeOption(
+                    label: 'System',
+                    selected: themeController.mode == ThemeMode.system,
+                    onTap: () => themeController.setMode(ThemeMode.system),
                   ),
-                  ButtonSegment(
-                    value: ThemeMode.light,
-                    label: Text('Light'),
-                    icon: Icon(Icons.light_mode_outlined, size: 18),
+                  _ThemeOption(
+                    label: 'Light',
+                    selected: themeController.mode == ThemeMode.light,
+                    onTap: () => themeController.setMode(ThemeMode.light),
                   ),
-                  ButtonSegment(
-                    value: ThemeMode.dark,
-                    label: Text('Dark'),
-                    icon: Icon(Icons.dark_mode_outlined, size: 18),
+                  _ThemeOption(
+                    label: 'Dark',
+                    selected: themeController.mode == ThemeMode.dark,
+                    onTap: () => themeController.setMode(ThemeMode.dark),
                   ),
                 ],
-                selected: {themeController.mode},
-                onSelectionChanged: (set) => themeController.setMode(set.first),
               ),
             ),
-            const SizedBox(height: 20),
-            Text(
-              'Archived habits (${archived.length})',
-              style: textTheme.titleMedium?.copyWith(
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            const SizedBox(height: 10),
-            if (archived.isEmpty)
-              BotanicalCard(
-                borderRadius: 20,
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  'No archived habits. Archiving pauses a habit while keeping its history.',
-                  style: textTheme.bodySmall,
+            if (archived.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              Text(
+                'Archived (${archived.length})',
+                style: textTheme.titleSmall?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
-              )
-            else
+              ),
+              const SizedBox(height: 10),
               for (final habit in archived) ...[
                 BotanicalCard(
-                  borderRadius: 20,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   child: Row(
                     children: [
-                      Icon(habit.icon, size: 20, color: colors.inkMuted),
+                      Icon(habit.icon, size: 19, color: colors.inkMuted),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -496,20 +464,27 @@ class ProfileScreen extends StatelessWidget {
                       ),
                       TextButton(
                         onPressed: () => habitController.toggleArchive(habit),
-                        child: const Text('Restore'),
+                        child: Text(
+                          'Restore',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colors.accent,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 8),
               ],
-            const SizedBox(height: 24),
+            ],
+            const SizedBox(height: 28),
             PebbleGradientButton(
               onPressed: () => _lockWithPin(context),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.lock_outline_rounded, size: 19),
+                  const Icon(Icons.lock_outline_rounded, size: 18),
                   const SizedBox(width: 8),
                   Text(hasPin ? 'Lock app' : 'Set PIN & lock app'),
                 ],
@@ -529,6 +504,47 @@ class ProfileScreen extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _ThemeOption extends StatelessWidget {
+  const _ThemeOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.happitsColors;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? colors.surfaceMuted : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: textTheme.bodySmall?.copyWith(
+              color: selected ? colors.ink : colors.inkMuted,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

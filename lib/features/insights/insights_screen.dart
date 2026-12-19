@@ -9,6 +9,7 @@ import '../../state/app_controllers.dart';
 
 enum _InsightsWindow { days7, days30 }
 
+/// Titanium Obsidian & Brushed Silver Insights screen.
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({
     super.key,
@@ -46,9 +47,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colors = context.happitsColors;
-    final brightness = Theme.of(context).brightness;
-    final primary = Theme.of(context).colorScheme.primary;
-    final onPrimary = Theme.of(context).colorScheme.onPrimary;
     final disableMotion = MediaQuery.disableAnimationsOf(context);
 
     return ListenableBuilder(
@@ -60,43 +58,29 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
         if (hc.isLoading && !hc.hasLoaded) {
           return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 128),
+            padding: const EdgeInsets.fromLTRB(22, 16, 22, 128),
             children: const [
-              SkeletonBox(width: 130, height: 32, radius: 10),
-              SizedBox(height: 16),
-              Row(
-                children: [
-                  SkeletonBox(width: 112, height: 38, radius: 19),
-                  SizedBox(width: 10),
-                  SkeletonBox(width: 118, height: 38, radius: 19),
-                ],
-              ),
-              SizedBox(height: 18),
-              SkeletonBox(height: 230, radius: 26),
-              SizedBox(height: 22),
-              SkeletonBox(width: 110, height: 24, radius: 8),
-              SizedBox(height: 12),
-              SkeletonBox(height: 270, radius: 26),
+              SkeletonBox(width: 120, height: 32, radius: 10),
+              SizedBox(height: 20),
+              SkeletonBox(height: 210, radius: 16),
+              SizedBox(height: 24),
+              SkeletonBox(height: 260, radius: 16),
             ],
           );
         }
 
         if (active.isEmpty) {
           return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 128),
+            padding: const EdgeInsets.fromLTRB(22, 16, 22, 128),
             children: [
-              Text('Insights', style: textTheme.headlineMedium),
-              const SizedBox(height: 16),
+              Text('Insights', style: textTheme.displaySmall),
+              const SizedBox(height: 20),
               BotanicalCard(
-                borderRadius: 24,
-                padding: const EdgeInsets.all(22),
+                padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Your trends appear here',
-                      style: textTheme.titleMedium,
-                    ),
+                    Text('Your trends appear here', style: textTheme.titleMedium),
                     const SizedBox(height: 6),
                     Text(
                       'Add a habit and check in today to unlock your completion bar chart and monthly calendar.',
@@ -109,7 +93,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
           );
         }
 
-        // Compute planned vs completed for the active window (7d or 30d).
         final windowDays = _window == _InsightsWindow.days7 ? 7 : 30;
         var totalPlanned = 0;
         var totalCompleted = 0;
@@ -122,7 +105,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
         final overallRate =
             totalPlanned == 0 ? 0.0 : totalCompleted / totalPlanned;
 
-        // Build bar chart columns: 7 day capsules (Su..Sa ending today) or 4 week capsules.
         final bars = <({String label, double ratio, bool highlight})>[];
         if (_window == _InsightsWindow.days7) {
           for (var i = 6; i >= 0; i--) {
@@ -144,7 +126,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
               wDone += hc.completedCountForDate(d);
             }
             bars.add((
-              label: w == 0 ? 'This wk' : '${w}w ago',
+              label: w == 0 ? 'Now' : '${w}w',
               ratio: wPlanned == 0 ? 0.0 : wDone / wPlanned,
               highlight: w == 0,
             ));
@@ -155,64 +137,56 @@ class _InsightsScreenState extends State<InsightsScreen> {
         final selectedDone = hc.completedCountForDate(_selectedCalendarDay);
 
         return RefreshIndicator(
+          color: colors.accent,
           onRefresh: hc.loadAll,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 128),
+            padding: const EdgeInsets.fromLTRB(22, 16, 22, 128),
             children: [
-              Text('Insights', style: textTheme.headlineMedium),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 10,
-                runSpacing: 8,
+              Row(
                 children: [
+                  Expanded(
+                    child: Text('Insights', style: textTheme.displaySmall),
+                  ),
                   _WindowPill(
-                    label: 'Last 7 days',
+                    label: '7d',
                     selected: _window == _InsightsWindow.days7,
-                    primary: primary,
-                    onPrimary: onPrimary,
                     colors: colors,
                     onTap: () =>
                         setState(() => _window = _InsightsWindow.days7),
                   ),
+                  const SizedBox(width: 6),
                   _WindowPill(
-                    label: 'Last 30 days',
+                    label: '30d',
                     selected: _window == _InsightsWindow.days30,
-                    primary: primary,
-                    onPrimary: onPrimary,
                     colors: colors,
                     onTap: () =>
                         setState(() => _window = _InsightsWindow.days30),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               BotanicalCard(
-                borderRadius: 26,
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Completion rate',
-                      style: textTheme.titleSmall
-                          ?.copyWith(color: colors.inkMuted),
+                      'Consistency',
+                      style: textTheme.bodySmall,
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
                       children: [
                         Text(
                           '${(overallRate * 100).round()}%',
-                          style: textTheme.displaySmall?.copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
+                          style: textTheme.displayLarge?.copyWith(fontSize: 40),
                         ),
                         const Spacer(),
                         Text(
-                          '$totalCompleted of $totalPlanned planned',
-                          style: textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
+                          '$totalCompleted / $totalPlanned done',
+                          style: textTheme.bodySmall?.copyWith(
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -220,7 +194,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     ),
                     const SizedBox(height: 20),
                     SizedBox(
-                      height: 136,
+                      height: 128,
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
@@ -233,8 +207,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
                                 highlight: bars[i].highlight,
                                 trackColor: colors.surfaceMuted,
                                 fillColor: bars[i].highlight
-                                    ? colors.blossomInk
-                                    : colors.sageInk,
+                                    ? colors.accent
+                                    : colors.accent.withValues(alpha: 0.55),
                                 labelColor: bars[i].highlight
                                     ? colors.ink
                                     : colors.inkMuted,
@@ -249,26 +223,23 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              Text('Calendar', style: textTheme.headlineSmall),
-              const SizedBox(height: 12),
               Row(
                 children: [
-                  IconButton(
-                    tooltip: 'Previous month',
-                    onPressed: () => _shiftMonth(-1),
-                    icon: const Icon(Icons.chevron_left_rounded),
-                  ),
                   Expanded(
                     child: Text(
                       DateFormat('MMMM yyyy').format(_visibleMonth),
-                      textAlign: TextAlign.center,
-                      style: textTheme.titleLarge,
+                      style: textTheme.headlineSmall,
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'Previous month',
+                    onPressed: () => _shiftMonth(-1),
+                    icon: const Icon(Icons.chevron_left_rounded, size: 22),
                   ),
                   IconButton(
                     tooltip: 'Next month',
                     onPressed: () => _shiftMonth(1),
-                    icon: const Icon(Icons.chevron_right_rounded),
+                    icon: const Icon(Icons.chevron_right_rounded, size: 22),
                   ),
                 ],
               ),
@@ -282,9 +253,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
               ),
               const SizedBox(height: 14),
               BotanicalCard(
-                borderRadius: 20,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 child: Row(
                   children: [
                     Expanded(
@@ -316,34 +286,33 @@ class _InsightsScreenState extends State<InsightsScreen> {
                         hc.selectDate(_selectedCalendarDay);
                         widget.onOpenDay?.call(_selectedCalendarDay);
                       },
-                      child: const Text('Log day'),
+                      child: Text(
+                        'Open day',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colors.accent,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 24),
               Text('By habit', style: textTheme.titleLarge),
               const SizedBox(height: 10),
               for (final habit in active) ...[
                 Builder(
                   builder: (context) {
                     final stats = hc.statsFor(habit);
-                    final tone = AppPalette.toneFor(habit.colorKey, brightness);
                     return BotanicalCard(
-                      borderRadius: 20,
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                       child: Row(
                         children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: tone.wash,
-                              borderRadius: BorderRadius.circular(13),
-                            ),
-                            child: Icon(habit.icon, size: 20, color: tone.accent),
-                          ),
-                          const SizedBox(width: 12),
+                          Icon(habit.icon, size: 20, color: colors.inkMuted),
+                          const SizedBox(width: 14),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -352,11 +321,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
                                   habit.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: textTheme.titleSmall,
+                                  style: textTheme.titleMedium,
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Streak ${stats.currentStreak}d  ·  Best ${stats.bestStreak}d',
+                                  'Streak ${stats.currentStreak}d · Best ${stats.bestStreak}d',
                                   style: textTheme.bodySmall?.copyWith(
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
@@ -369,7 +338,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
                           Text(
                             '${(stats.completionRate30d * 100).round()}%',
                             style: textTheme.titleSmall?.copyWith(
-                              color: tone.accent,
+                              color: stats.completionRate30d > 0
+                                  ? colors.accent
+                                  : colors.inkMuted,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
                               ],
@@ -394,16 +365,12 @@ class _WindowPill extends StatelessWidget {
   const _WindowPill({
     required this.label,
     required this.selected,
-    required this.primary,
-    required this.onPrimary,
     required this.colors,
     required this.onTap,
   });
 
   final String label;
   final bool selected;
-  final Color primary;
-  final Color onPrimary;
   final HappitsColors colors;
   final VoidCallback onTap;
 
@@ -411,19 +378,22 @@ class _WindowPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(999),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: selected ? primary : colors.surface,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: selected ? primary : colors.border),
+          color: selected ? colors.surface : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? colors.border : Colors.transparent,
+          ),
         ),
         child: Text(
           label,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: selected ? onPrimary : colors.ink,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: selected ? colors.ink : colors.inkMuted,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               ),
         ),
       ),
@@ -458,16 +428,16 @@ class _CapsuleBar extends StatelessWidget {
         Expanded(
           child: Container(
             width: double.infinity,
-            constraints: const BoxConstraints(maxWidth: 36),
+            constraints: const BoxConstraints(maxWidth: 30),
             decoration: BoxDecoration(
-              color: trackColor.withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(12),
+              color: trackColor,
+              borderRadius: BorderRadius.circular(8),
             ),
             alignment: Alignment.bottomCenter,
             clipBehavior: Clip.antiAlias,
             child: FractionallySizedBox(
               widthFactor: 1.0,
-              heightFactor: clamped == 0 ? 0.0 : clamped.clamp(0.12, 1.0),
+              heightFactor: clamped == 0 ? 0.0 : clamped.clamp(0.10, 1.0),
               child: AnimatedContainer(
                 duration: disableMotion
                     ? Duration.zero
@@ -475,7 +445,7 @@ class _CapsuleBar extends StatelessWidget {
                 curve: Curves.easeOutCubic,
                 decoration: BoxDecoration(
                   color: fillColor,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
             ),
@@ -487,9 +457,9 @@ class _CapsuleBar extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: 12,
+                fontSize: 11.5,
                 color: labelColor,
-                fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
+                fontWeight: highlight ? FontWeight.w700 : FontWeight.w500,
               ),
         ),
       ],
@@ -527,7 +497,7 @@ class _MonthlyCalendarGrid extends StatelessWidget {
     Color fillFor(DateTime d) {
       if (d.isAfter(today)) return Colors.transparent;
       final r = completionRatioFor(d);
-      if (r <= 0) return colors.surfaceMuted.withValues(alpha: 0.45);
+      if (r <= 0) return colors.surface.withValues(alpha: 0.75);
       if (r < 0.34) return scale[1];
       if (r < 0.67) return scale[2];
       if (r < 1.0) return scale[3];
@@ -544,7 +514,7 @@ class _MonthlyCalendarGrid extends StatelessWidget {
                   child: Text(
                     label,
                     style: textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontSize: 11.5,
                       color: colors.inkMuted,
                     ),
                   ),
@@ -562,7 +532,7 @@ class _MonthlyCalendarGrid extends StatelessWidget {
                     builder: (context) {
                       final dayNum = r * 7 + c - leadingBlanks + 1;
                       if (dayNum < 1 || dayNum > daysInMonth) {
-                        return const SizedBox(height: 44);
+                        return const SizedBox(height: 42);
                       }
                       final d = DateTime(month.year, month.month, dayNum);
                       final isSelected =
@@ -577,21 +547,18 @@ class _MonthlyCalendarGrid extends StatelessWidget {
                           onTap: () => onSelectDay(d),
                           customBorder: const CircleBorder(),
                           child: Container(
-                            width: 38,
-                            height: 38,
+                            width: 36,
+                            height: 36,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: bg,
                               shape: BoxShape.circle,
                               border: isSelected
-                                  ? Border.all(
-                                      color: colors.ink,
-                                      width: 1.8,
-                                    )
+                                  ? Border.all(color: colors.ink, width: 1.6)
                                   : isToday
                                       ? Border.all(
-                                          color: colors.blossomInk
-                                              .withValues(alpha: 0.6),
+                                          color: colors.accent
+                                              .withValues(alpha: 0.7),
                                           width: 1.4,
                                         )
                                       : null,
@@ -603,15 +570,15 @@ class _MonthlyCalendarGrid extends StatelessWidget {
                                   FontFeature.tabularFigures(),
                                 ],
                                 fontWeight: isSelected || isToday
-                                    ? FontWeight.w800
-                                    : FontWeight.w600,
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
                                 color: highFill
                                     ? (Theme.of(context).brightness ==
                                             Brightness.dark
                                         ? AppPalette.darkCanvas
                                         : Colors.white)
                                     : d.isAfter(today)
-                                        ? colors.inkMuted.withValues(alpha: 0.6)
+                                        ? colors.inkMuted.withValues(alpha: 0.45)
                                         : colors.ink,
                               ),
                             ),

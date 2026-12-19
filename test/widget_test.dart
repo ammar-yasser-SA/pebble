@@ -270,14 +270,18 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    expect(find.text('Hi, Mina.'), findsOneWidget);
-    expect(find.text('Daily progress'), findsOneWidget);
-    expect(find.text('0 of 1 done'), findsOneWidget);
+    expect(find.text('0/1'), findsOneWidget);
+    expect(find.text('Morning stretch'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Complete Morning stretch'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 560));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Full luster.'), findsOneWidget);
+    await tester.tap(find.text('Done for today'));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
-    expect(find.text('All 1 done'), findsOneWidget);
+    expect(find.text('1/1'), findsOneWidget);
 
     await tester.tap(find.text('Habits'));
     await tester.pump();
@@ -287,8 +291,8 @@ void main() {
     await tester.tap(find.text('Insights'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Completion rate'), findsOneWidget);
-    expect(find.text('Calendar'), findsOneWidget);
+    expect(find.text('Consistency'), findsOneWidget);
+    expect(find.text('By habit'), findsOneWidget);
 
     await tester.tap(find.text('Profile'));
     await tester.pump();
@@ -306,7 +310,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('device_pin_field')), '2468');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('Hi, Mina.'), findsOneWidget);
+    expect(find.text('1/1'), findsOneWidget);
   });
 
   testWidgets('enforces strong password and 4-digit PIN rules on sign-up',
@@ -391,19 +395,25 @@ void main() {
     );
 
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('No Wi-Fi · Offline mode active'), findsNothing);
+    expect(
+      find.text('Offline — your habits stay safe on this phone.'),
+      findsNothing,
+    );
 
     // Wi-Fi drops mid-session
     net.setOnline(false);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 320));
-    expect(find.text('No Wi-Fi · Offline mode active'), findsOneWidget);
+    expect(
+      find.text('Offline — your habits stay safe on this phone.'),
+      findsOneWidget,
+    );
 
     // Wi-Fi returns
     net.setOnline(true);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 320));
-    expect(find.text('Back online · Everything synced'), findsOneWidget);
+    expect(find.text('Back online · All caught up'), findsOneWidget);
 
     // Let auto-hide timer complete cleanly before test teardown
     await tester.pump(const Duration(seconds: 3));

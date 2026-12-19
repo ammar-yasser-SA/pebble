@@ -10,7 +10,7 @@ import 'habit_editor_sheet.dart';
 
 enum _HabitsView { active, archived }
 
-/// Dedicated Habits library screen for managing schedules, targets, and archives.
+/// Titanium-glass Habits library (Atmosphere 03 — Liquid Mercury & Chrome).
 class HabitsScreen extends StatefulWidget {
   const HabitsScreen({
     super.key,
@@ -68,7 +68,6 @@ class _HabitsScreenState extends State<HabitsScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.happitsColors;
-    final brightness = Theme.of(context).brightness;
     final textTheme = Theme.of(context).textTheme;
 
     return ListenableBuilder(
@@ -79,10 +78,11 @@ class _HabitsScreenState extends State<HabitsScreen> {
         final shown = _view == _HabitsView.active ? active : archived;
 
         return RefreshIndicator(
+          color: colors.accent,
           onRefresh: widget.habitController.loadAll,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 128),
+            padding: const EdgeInsets.fromLTRB(22, 16, 22, 128),
             children: [
               Row(
                 children: [
@@ -90,11 +90,11 @@ class _HabitsScreenState extends State<HabitsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Habits', style: textTheme.headlineMedium),
-                        const SizedBox(height: 2),
+                        Text('Habits', style: textTheme.displaySmall),
+                        const SizedBox(height: 4),
                         Text(
-                          '${active.length} active  •  ${archived.length} archived',
-                          style: textTheme.bodyMedium?.copyWith(
+                          '${active.length} active · ${archived.length} archived',
+                          style: textTheme.bodySmall?.copyWith(
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -103,45 +103,45 @@ class _HabitsScreenState extends State<HabitsScreen> {
                   ),
                   PebbleGradientButton(
                     onPressed: () => widget.onCreateHabit(),
-                    height: 44,
-                    radius: 16,
+                    height: 42,
+                    radius: 999,
                     expand: false,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.add_rounded, size: 18),
-                        SizedBox(width: 6),
+                        SizedBox(width: 4),
                         Text('New'),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              SegmentedButton<_HabitsView>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: _HabitsView.active,
-                    label: Text('Active (${active.length})'),
+              const SizedBox(height: 20),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _TabPill(
+                    label: 'Active (${active.length})',
+                    selected: _view == _HabitsView.active,
+                    onTap: () => setState(() => _view = _HabitsView.active),
                   ),
-                  ButtonSegment(
-                    value: _HabitsView.archived,
-                    label: Text('Archived (${archived.length})'),
+                  _TabPill(
+                    label: 'Archived (${archived.length})',
+                    selected: _view == _HabitsView.archived,
+                    onTap: () => setState(() => _view = _HabitsView.archived),
                   ),
                 ],
-                selected: {_view},
-                onSelectionChanged: (set) => setState(() => _view = set.first),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               if (widget.habitController.isLoading &&
-                  !widget.habitController.hasLoaded)
-                for (var i = 0; i < 4; i++) ...[
-                  const ShimmerHabitCard(),
-                  const SizedBox(height: 10),
-                ]
-              else if (shown.isEmpty)
+                  !widget.habitController.hasLoaded) ...[
+                const ShimmerHabitCard(),
+                const SizedBox(height: 10),
+                const ShimmerHabitCard(),
+              ] else if (shown.isEmpty)
                 BotanicalCard(
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -150,14 +150,14 @@ class _HabitsScreenState extends State<HabitsScreen> {
                       Text(
                         _view == _HabitsView.active
                             ? 'No active habits yet'
-                            : 'No archived habits',
+                            : 'Nothing archived',
                         style: textTheme.titleMedium,
                       ),
                       const SizedBox(height: 6),
                       Text(
                         _view == _HabitsView.active
                             ? 'Create a habit with your preferred schedule and daily count.'
-                            : 'Archived habits stay paused here while keeping their history.',
+                            : 'Archived habits stay paused here while keeping all history.',
                         style: textTheme.bodyMedium,
                       ),
                     ],
@@ -165,17 +165,67 @@ class _HabitsScreenState extends State<HabitsScreen> {
                 )
               else
                 for (final habit in shown) ...[
-                  _HabitLibraryCard(
-                    habit: habit,
-                    tone: AppPalette.toneFor(habit.colorKey, brightness),
-                    currentStreak:
-                        widget.habitController.statsFor(habit).currentStreak,
-                    bestStreak:
-                        widget.habitController.statsFor(habit).bestStreak,
-                    colors: colors,
+                  BotanicalCard(
                     onTap: () => _editHabit(context, habit),
-                    onToggleArchive: () =>
-                        widget.habitController.toggleArchive(habit),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          habit.icon,
+                          size: 20,
+                          color: habit.isArchived
+                              ? colors.inkMuted
+                              : colors.accent,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                habit.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${habit.scheduleSummary} · ${habit.targetCount}x/day${habit.reminderTime != null ? ' · ${habit.reminderTime}' : ''} · Best ${widget.habitController.statsFor(habit).bestStreak}d',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        if (habit.isArchived)
+                          TextButton(
+                            onPressed: () =>
+                                widget.habitController.toggleArchive(habit),
+                            child: Text(
+                              'Restore',
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colors.accent,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          )
+                        else
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                            color: colors.inkMuted,
+                          ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 10),
                 ],
@@ -187,78 +237,42 @@ class _HabitsScreenState extends State<HabitsScreen> {
   }
 }
 
-class _HabitLibraryCard extends StatelessWidget {
-  const _HabitLibraryCard({
-    required this.habit,
-    required this.tone,
-    required this.currentStreak,
-    required this.bestStreak,
-    required this.colors,
+class _TabPill extends StatelessWidget {
+  const _TabPill({
+    required this.label,
+    required this.selected,
     required this.onTap,
-    required this.onToggleArchive,
   });
 
-  final Habit habit;
-  final HabitTone tone;
-  final int currentStreak;
-  final int bestStreak;
-  final HappitsColors colors;
+  final String label;
+  final bool selected;
   final VoidCallback onTap;
-  final VoidCallback onToggleArchive;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.happitsColors;
     final textTheme = Theme.of(context).textTheme;
 
-    return BotanicalCard(
+    return InkWell(
       onTap: onTap,
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: tone.wash,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(habit.icon, size: 22, color: tone.accent),
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? colors.surface : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? colors.border : Colors.transparent,
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  habit.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleMedium,
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${habit.scheduleSummary}  ·  ${habit.targetCount}x/day${habit.reminderTime != null ? '  ·  ${habit.reminderTime}' : ''}  ·  Best ${bestStreak}d',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
+        ),
+        child: Text(
+          label,
+          style: textTheme.bodySmall?.copyWith(
+            color: selected ? colors.ink : colors.inkMuted,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
-          const SizedBox(width: 8),
-          if (habit.isArchived)
-            TextButton(
-              onPressed: onToggleArchive,
-              child: const Text('Restore'),
-            )
-          else
-            Icon(
-              Icons.chevron_right_rounded,
-              color: colors.inkMuted,
-            ),
-        ],
+        ),
       ),
     );
   }

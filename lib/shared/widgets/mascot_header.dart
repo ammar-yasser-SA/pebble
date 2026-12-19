@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_palette.dart';
 import 'pebble_artwork.dart';
 
-/// Bold brand wordmark (`Pebble.`) with the signature iris dot.
+/// Clean architectural wordmark (`Pebble.`) with subtle chrome-blue accent dot.
 class HappitsWordmark extends StatelessWidget {
-  const HappitsWordmark({super.key, this.fontSize = 32});
+  const HappitsWordmark({super.key, this.fontSize = 30});
 
   final double fontSize;
 
@@ -13,7 +13,6 @@ class HappitsWordmark extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colors = context.happitsColors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Text.rich(
       TextSpan(
@@ -22,17 +21,17 @@ class HappitsWordmark extends StatelessWidget {
             text: 'Pebble',
             style: textTheme.displaySmall?.copyWith(
               fontSize: fontSize,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               letterSpacing: -0.9,
-              color: isDark ? colors.ink : AppPalette.forestInk,
+              color: colors.ink,
             ),
           ),
           TextSpan(
             text: '.',
             style: textTheme.displaySmall?.copyWith(
               fontSize: fontSize,
-              fontWeight: FontWeight.w900,
-              color: isDark ? colors.blossomAccent : AppPalette.blossomDot,
+              fontWeight: FontWeight.w700,
+              color: colors.accent,
             ),
           ),
         ],
@@ -42,8 +41,7 @@ class HappitsWordmark extends StatelessWidget {
   }
 }
 
-/// Hero stage presenting the animated Zen Stacked Pebbles brand mark
-/// (matching Splash #1 & launcher icon seamlessly in both Light & Dark mode).
+/// Hero stage presenting the floating 3D liquid titanium mercury orb.
 class MascotStage extends StatelessWidget {
   const MascotStage({
     super.key,
@@ -56,7 +54,7 @@ class MascotStage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cairnSize = (height * 0.88).clamp(132.0, 240.0);
+    final orbSize = (height * 1.02).clamp(158.0, 240.0);
 
     return SizedBox(
       width: double.infinity,
@@ -73,10 +71,7 @@ class MascotStage extends StatelessWidget {
             height: height,
             width: double.infinity,
             child: Center(
-              child: AnimatedPebbleCairn(
-                size: cairnSize,
-                showSparkles: true,
-              ),
+              child: AnimatedPebbleCairn(size: orbSize),
             ),
           ),
         ],
@@ -85,13 +80,12 @@ class MascotStage extends StatelessWidget {
   }
 }
 
-/// Compact card-framed Pebble header used on the Supabase setup checklist screen.
 class MascotHeader extends StatelessWidget {
   const MascotHeader({
     super.key,
     required this.title,
     required this.subtitle,
-    this.imageHeight = 180,
+    this.imageHeight = 168,
   });
 
   final String title;
@@ -100,30 +94,19 @@ class MascotHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.happitsColors;
     final textTheme = Theme.of(context).textTheme;
 
     return Column(
       children: [
-        Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: colors.border),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: SizedBox(
-            height: imageHeight,
-            child: Center(
-              child: AnimatedPebbleCairn(
-                size: (imageHeight * 0.86).clamp(120.0, 172.0),
-                showSparkles: true,
-              ),
+        SizedBox(
+          height: imageHeight,
+          child: Center(
+            child: AnimatedPebbleCairn(
+              size: (imageHeight * 0.92).clamp(124.0, 172.0),
             ),
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         Text(
           title,
           style: textTheme.headlineMedium,

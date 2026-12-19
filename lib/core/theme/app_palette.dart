@@ -1,97 +1,60 @@
 import 'package:flutter/material.dart';
 
-/// Semantic color tokens for Pebble. in the Lavender Cloud & Midnight Indigo palette:
-/// - Light mode: Lavender mist (#F7F6FC), crisp white cards, deep indigo ink (#1E1B3A),
-///   vibrant iris accent (#5E54E8), and fresh mint (#129C74).
-/// - Dark mode: Midnight indigo (#111021 / #1B1A33), lavender-white ink (#F4F3FC),
-///   luminous periwinkle (#A59EFF), and glowing mint (#5CE0B8).
+/// Semantic color tokens for Pebble. — Liquid Mercury & Titanium Chrome (Atmosphere).
+/// Monochrome obsidian / brushed-silver studio surfaces with one cool chrome-blue accent.
 class AppPalette {
   const AppPalette._();
 
-  // Brand anchors (Lavender Cloud & Midnight Indigo)
-  static const Color forestInk = Color(0xFF1E1B3A);
-  static const Color forest = Color(0xFF2B2754);
-  static const Color sage = Color(0xFF34B38A);
-  static const Color sageAccent = Color(0xFF129C74);
-  static const Color blossom = Color(0xFFA59EFF);
-  static const Color blossomDot = Color(0xFF5E54E8);
-  static const Color blossomDeep = Color(0xFF5E54E8);
-  static const Color apricot = Color(0xFFF2B6A4);
-  static const Color apricotDeep = Color(0xFFD66B4F);
+  // Brand anchors (Titanium Chrome)
+  static const Color forestInk = Color(0xFF0E1014);
+  static const Color forest = Color(0xFF1D2028);
+  static const Color chromeLight = Color(0xFF3B6EE8);
+  static const Color chromeDark = Color(0xFFA8C7FA);
+  static const Color sage = chromeLight;
+  static const Color sageAccent = chromeLight;
+  static const Color blossom = chromeDark;
+  static const Color blossomDot = chromeLight;
+  static const Color blossomDeep = chromeLight;
+  static const Color apricot = chromeDark;
+  static const Color apricotDeep = chromeLight;
 
-  // Light surfaces & ink (Lavender Cloud)
-  static const Color lightCanvas = Color(0xFFF7F6FC);
+  // Light surfaces & ink (Brushed Silver)
+  static const Color lightCanvas = Color(0xFFF3F4F6);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceMuted = Color(0xFFEEECF8);
-  static const Color lightSageWash = Color(0xFFE4F7F1);
-  static const Color lightBlossomWash = Color(0xFFEEECFD);
-  static const Color lightBorder = Color(0xFFE3E0F2);
-  static const Color lightInk = Color(0xFF1E1B3A);
-  static const Color lightInkMuted = Color(0xFF6B678E);
+  static const Color lightSurfaceMuted = Color(0xFFE8EBF0);
+  static const Color lightSageWash = Color(0xFFEAF0FD);
+  static const Color lightBlossomWash = Color(0xFFEAF0FD);
+  static const Color lightBorder = Color(0xFFE1E4EB);
+  static const Color lightInk = Color(0xFF0E1014);
+  static const Color lightInkMuted = Color(0xFF6B7280);
 
-  // Dark surfaces & ink (Midnight Indigo)
-  static const Color darkCanvas = Color(0xFF111021);
-  static const Color darkSurface = Color(0xFF1B1A33);
-  static const Color darkSurfaceMuted = Color(0xFF252445);
-  static const Color darkSageWash = Color(0xFF172E2B);
-  static const Color darkBlossomWash = Color(0xFF242242);
-  static const Color darkBorder = Color(0xFF302F57);
-  static const Color darkInk = Color(0xFFF4F3FC);
-  static const Color darkInkMuted = Color(0xFFA3A0C7);
-  static const Color darkPrimary = Color(0xFFEFEEFC);
-  static const Color darkSageAccent = Color(0xFF5CE0B8);
-  static const Color darkBlossomAccent = Color(0xFFA59EFF);
+  // Dark surfaces & ink (Titanium Obsidian)
+  static const Color darkCanvas = Color(0xFF0A0B0E);
+  static const Color darkSurface = Color(0xFF14161B);
+  static const Color darkSurfaceMuted = Color(0xFF1D2028);
+  static const Color darkSageWash = Color(0xFF182235);
+  static const Color darkBlossomWash = Color(0xFF182235);
+  static const Color darkBorder = Color(0xFF262A34);
+  static const Color darkInk = Color(0xFFF5F7FA);
+  static const Color darkInkMuted = Color(0xFF8E95A3);
+  static const Color darkPrimary = Color(0xFFF2F4F8);
+  static const Color darkSageAccent = chromeDark;
+  static const Color darkBlossomAccent = chromeDark;
 
-  // Semantic feedback
+  // Semantic feedback (errors & destructive actions only)
   static const Color dangerLight = Color(0xFFC83E4D);
-  static const Color dangerDark = Color(0xFFF88D97);
+  static const Color dangerDark = Color(0xFFF07575);
 
-  /// 5 cohesive pastel-to-rich habit tones aligned with Lavender Cloud in both modes.
+  /// Single cohesive chrome-blue accent regardless of legacy habit colorKey.
   static HabitTone toneFor(String key, Brightness brightness) {
     final isDark = brightness == Brightness.dark;
-    switch (key) {
-      case 'blossom':
-        return HabitTone(
-          key: 'blossom',
-          label: 'Iris',
-          accent: isDark ? darkBlossomAccent : blossomDeep,
-          wash: isDark ? const Color(0xFF25234A) : const Color(0xFFEEECFD),
-          onAccent: isDark ? darkCanvas : Colors.white,
-        );
-      case 'apricot':
-        return HabitTone(
-          key: 'apricot',
-          label: 'Peach',
-          accent: isDark ? const Color(0xFFF59E88) : apricotDeep,
-          wash: isDark ? const Color(0xFF312126) : const Color(0xFFFCECE7),
-          onAccent: isDark ? darkCanvas : Colors.white,
-        );
-      case 'forest':
-        return HabitTone(
-          key: 'forest',
-          label: 'Sky',
-          accent: isDark ? const Color(0xFF82B4FF) : const Color(0xFF3B7DDD),
-          wash: isDark ? const Color(0xFF1A2642) : const Color(0xFFE8F1FC),
-          onAccent: isDark ? darkCanvas : Colors.white,
-        );
-      case 'berry':
-        return HabitTone(
-          key: 'berry',
-          label: 'Plum',
-          accent: isDark ? const Color(0xFFE69BC9) : const Color(0xFFB24C8B),
-          wash: isDark ? const Color(0xFF301F34) : const Color(0xFFF9EAF4),
-          onAccent: isDark ? darkCanvas : Colors.white,
-        );
-      case 'sage':
-      default:
-        return HabitTone(
-          key: 'sage',
-          label: 'Mint',
-          accent: isDark ? darkSageAccent : sageAccent,
-          wash: isDark ? darkSageWash : lightSageWash,
-          onAccent: isDark ? darkCanvas : Colors.white,
-        );
-    }
+    return HabitTone(
+      key: key,
+      label: 'Chrome',
+      accent: isDark ? chromeDark : chromeLight,
+      wash: isDark ? darkSageWash : lightSageWash,
+      onAccent: isDark ? darkCanvas : Colors.white,
+    );
   }
 
   static const List<String> habitToneKeys = [
@@ -102,23 +65,23 @@ class AppPalette {
     'berry',
   ];
 
-  /// Unified 5-step iris/periwinkle ramp for calendar intensity cells.
+  /// Unified 5-step titanium-to-ice-chrome ramp for calendar intensity cells.
   static List<Color> heatmapScale(Brightness brightness) {
     if (brightness == Brightness.dark) {
       return const [
-        Color(0xFF242342),
-        Color(0xFF34306B),
-        Color(0xFF4A439C),
-        Color(0xFF6B62DB),
-        Color(0xFFA59EFF),
+        Color(0xFF191C22),
+        Color(0xFF23324D),
+        Color(0xFF345285),
+        Color(0xFF638CD9),
+        Color(0xFFA8C7FA),
       ];
     }
     return const [
-      Color(0xFFEEECF8),
-      Color(0xFFDAD6FA),
-      Color(0xFFB4AEF7),
-      Color(0xFF847CEF),
-      Color(0xFF5E54E8),
+      Color(0xFFE8EBF0),
+      Color(0xFFD2E0FC),
+      Color(0xFF9DBCF8),
+      Color(0xFF6390F0),
+      Color(0xFF3B6EE8),
     ];
   }
 }
@@ -166,6 +129,9 @@ class HappitsColors extends ThemeExtension<HappitsColors> {
   final Color blossomAccent;
   final Color blossomInk;
 
+  /// Canonical single chrome-blue accent.
+  Color get accent => blossomInk;
+
   static const light = HappitsColors(
     canvas: AppPalette.lightCanvas,
     surface: AppPalette.lightSurface,
@@ -174,10 +140,10 @@ class HappitsColors extends ThemeExtension<HappitsColors> {
     ink: AppPalette.lightInk,
     inkMuted: AppPalette.lightInkMuted,
     sageWash: AppPalette.lightSageWash,
-    sageInk: AppPalette.sageAccent,
+    sageInk: AppPalette.chromeLight,
     blossomWash: AppPalette.lightBlossomWash,
-    blossomAccent: AppPalette.blossom,
-    blossomInk: AppPalette.blossomDeep,
+    blossomAccent: AppPalette.chromeLight,
+    blossomInk: AppPalette.chromeLight,
   );
 
   static const dark = HappitsColors(
@@ -188,10 +154,10 @@ class HappitsColors extends ThemeExtension<HappitsColors> {
     ink: AppPalette.darkInk,
     inkMuted: AppPalette.darkInkMuted,
     sageWash: AppPalette.darkSageWash,
-    sageInk: AppPalette.darkSageAccent,
+    sageInk: AppPalette.chromeDark,
     blossomWash: AppPalette.darkBlossomWash,
-    blossomAccent: AppPalette.darkBlossomAccent,
-    blossomInk: AppPalette.darkBlossomAccent,
+    blossomAccent: AppPalette.chromeDark,
+    blossomInk: AppPalette.chromeDark,
   );
 
   @override

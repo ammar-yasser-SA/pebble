@@ -272,21 +272,6 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
                 ),
               ),
               const SizedBox(height: 20),
-              Text('Color', style: textTheme.titleSmall),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  for (final key in AppPalette.habitToneKeys) ...[
-                    _ColorSwatch(
-                      tone: AppPalette.toneFor(key, brightness),
-                      selected: _colorKey == key,
-                      onTap: () => setState(() => _colorKey = key),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 20),
               Text('Icon', style: textTheme.titleSmall),
               const SizedBox(height: 10),
               Wrap(
@@ -470,48 +455,6 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
               ],
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ColorSwatch extends StatelessWidget {
-  const _ColorSwatch({
-    required this.tone,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final HabitTone tone;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '${tone.label} color',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(24),
-        child: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: tone.accent,
-            shape: BoxShape.circle,
-            border: selected
-                ? Border.all(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    width: 2.5,
-                  )
-                : null,
-          ),
-          child: selected
-              ? Icon(Icons.check_rounded, size: 18, color: tone.onAccent)
-              : null,
         ),
       ),
     );
